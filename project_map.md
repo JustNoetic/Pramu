@@ -59,6 +59,11 @@ npm run db:make-admin -- <email>   # jadikan admin (setelah daftar)
 - `db:migrate` = `src/db/migrate.ts` (migrator drizzle-orm, tabel sama dgn `drizzle-kit migrate`).
 - Mode PGlite: seed juga membuat admin demo `admin@pramu.local` / `admin12345`.
 
+## Produksi (Render + Neon, `render.yaml`)
+- `npm run build` (client → `client/dist`) · `npm run start:prod` (tsx, `NODE_ENV=production`)
+- `server/src/index.ts` produksi: `migrateDb()` + `seedIfEmpty()` saat boot, lalu Hono menyajikan `client/dist` (SPA fallback ke index.html; `/api/*` tak dikenal → 404 JSON; `/assets/*` cache immutable).
+- Satu origin → cookie `Secure; SameSite=Lax` tetap first-party.
+
 ## Alur utama
 1. Siswa daftar → isi profil
 2. Input nilai rapor per mapel per semester (1–6)

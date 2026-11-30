@@ -66,6 +66,17 @@ export async function seed(db: Db) {
   });
 }
 
+/**
+ * Seeds only a brand-new database (no careers yet). Used on production boot: a plain `seed` on every
+ * restart would reset admin edits to seeded rows. Returns whether it seeded.
+ */
+export async function seedIfEmpty(db: Db) {
+  const [row] = await db.select({ id: careers.id }).from(careers).limit(1);
+  if (row) return false;
+  await seed(db);
+  return true;
+}
+
 /** Demo admin for the local PGlite database only, so a fresh checkout can open /admin right away. */
 export const DEMO_ADMIN = { email: 'admin@pramu.local', password: 'admin12345' };
 
