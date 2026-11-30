@@ -1,5 +1,5 @@
 {
-  "name": "talenta",
+  "name": "pramu",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -14,7 +14,8 @@
     "test": "npm test -w server",
     "db:generate": "npm run db:generate -w server",
     "db:migrate": "npm run db:migrate -w server",
-    "db:seed": "npm run db:seed -w server"
+    "db:seed": "npm run db:seed -w server",
+    "db:make-admin": "npm run db:make-admin -w server --"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

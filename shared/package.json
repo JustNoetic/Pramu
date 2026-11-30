@@ -1,5 +1,5 @@
 {
-  "name": "@talenta/shared",
+  "name": "@pramu/shared",
   "private": true,
   "type": "module",
   "exports": {

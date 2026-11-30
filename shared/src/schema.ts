@@ -95,7 +95,7 @@ export const grades = pgTable(
   {
     id: serial().primaryKey(),
     studentId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-    subjectId: integer().notNull().references(() => subjects.id, { onDelete: 'cascade' }),
+    subjectId: integer().notNull().references(() => subjects.id, { onDelete: 'restrict' }),
     semester: smallint().notNull(),
     score: real().notNull(),
   },
@@ -142,7 +142,7 @@ export const recommendationItems = pgTable(
   'recommendation_items',
   {
     recommendationId: integer().notNull().references(() => recommendations.id, { onDelete: 'cascade' }),
-    careerId: integer().notNull().references(() => careers.id, { onDelete: 'cascade' }),
+    careerId: integer().notNull().references(() => careers.id, { onDelete: 'restrict' }),
     rank: smallint().notNull(),
     score: real().notNull(),
     breakdown: jsonb().notNull(),

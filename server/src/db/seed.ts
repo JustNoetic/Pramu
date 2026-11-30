@@ -5,7 +5,7 @@ import {
   competencies,
   subjectCompetencies,
   subjects,
-} from '@talenta/shared/schema';
+} from '@pramu/shared/schema';
 import { type SQL, sql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import type { Db } from './client';

@@ -1,18 +1,12 @@
-// Applies real migrations to in-memory Postgres (PGlite) and runs the seed twice.
-import { PGlite } from '@electric-sql/pglite';
-import * as schema from '@talenta/shared/schema';
+import * as schema from '@pramu/shared/schema';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { createTestDb } from '../test/db';
 import * as data from './seed-data';
 import { seed } from './seed';
 
 it('migrations apply and seed is idempotent', async () => {
-  const db = drizzle({ client: new PGlite(), schema, casing: 'snake_case' });
-  await migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
-
+  const db = await createTestDb({ seeded: false });
   await seed(db);
   await seed(db);
 

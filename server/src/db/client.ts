@@ -1,4 +1,4 @@
-import * as schema from '@talenta/shared/schema';
+import * as schema from '@pramu/shared/schema';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';

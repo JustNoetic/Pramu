@@ -8,12 +8,14 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "db:make-admin": "tsx --env-file-if-exists=.env src/db/make-admin.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
-    "@talenta/shared": "*",
+    "@pramu/shared": "*",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "postgres": "^4.2.0",

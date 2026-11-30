@@ -1,6 +1,6 @@
 // Seed data (codes, not ids). Source: docs/riset_kurikulum.md. Weights = initial guesses, to be reviewed.
 // Agama, Pancasila, Sejarah: graded but not mapped. They don't differentiate between hotel careers.
-import type { CompetencyType, Department, SubjectGroup } from '@talenta/shared/schema';
+import type { CompetencyType, Department, SubjectGroup } from '@pramu/shared/schema';
 
 type Subject = { code: string; name: string; group: SubjectGroup; classFrom: number; classTo: number; parent?: string };
 type Competency = { code: string; name: string; type: CompetencyType; department: Department };

@@ -1,9 +1,40 @@
 import { Hono } from 'hono';
+import type { AppConfig, AppEnv } from './env';
+import { requireAuth } from './lib/auth';
+import { dbErrorResponse } from './lib/db-errors';
+import { admin } from './routes/admin';
+import { auth } from './routes/auth';
 import { catalog } from './routes/catalog';
+import { grades } from './routes/grades';
+import { profile } from './routes/profile';
+import { recommendations } from './routes/recommendations';
 
-export const app = new Hono()
-  .basePath('/api')
-  .get('/health', (c) => c.json({ ok: true }))
-  .route('/', catalog);
+const me = new Hono<AppEnv>()
+  .use(requireAuth('student'))
+  .route('/profile', profile)
+  .route('/grades', grades)
+  .route('/recommendations', recommendations);
 
-export type AppType = typeof app;
+export function createApp(config: AppConfig) {
+  return new Hono<AppEnv>()
+    .basePath('/api')
+    .use(async (c, next) => {
+      c.set('db', config.db);
+      c.set('jwtSecret', config.jwtSecret);
+      c.set('secureCookie', config.secureCookie);
+      await next();
+    })
+    .onError((err, c) => {
+      const mapped = dbErrorResponse(err);
+      if (mapped) return c.json({ error: mapped.error }, mapped.status);
+      console.error(err);
+      return c.json({ error: 'Terjadi kesalahan pada server' }, 500);
+    })
+    .get('/health', (c) => c.json({ ok: true }))
+    .route('/auth', auth)
+    .route('/me', me)
+    .route('/admin', admin)
+    .route('/', catalog);
+}
+
+export type AppType = ReturnType<typeof createApp>;

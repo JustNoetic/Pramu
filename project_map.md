@@ -1,4 +1,4 @@
-# Talenta: Project Map
+# Pramu: Project Map
 
 Matching karier perhotelan untuk lulusan SMK Perhotelan, berdasarkan nilai mapel.
 UI/konten: Bahasa Indonesia. Kode/identifier: English.
@@ -18,29 +18,36 @@ Prinsip: route tipis · matching = fungsi murni tanpa DB · tanpa layer reposito
 
 ## Struktur folder
 ```
-/client          React app
-  src/pages      Login, Profil, InputNilai, Hasil, Admin/*
-  src/api        fetch wrapper + query hooks
+/client          React app (React Router, TanStack Query, CSS biasa: src/styles.css)
+  src/pages      AuthPage, ProfilePage, GradesPage, ResultsPage, ResultDetailPage, admin/*
+  src/api        client.ts (fetch wrapper, ApiRequestError) + hooks.ts (query hooks)
+  src/components Layout (nav per role, RequireRole), ui (ErrorBox, Field, Meter, …)
+  src/lib        labels.ts (label Indonesia untuk enum)
 /server
   src/routes     Hono routes (validasi + panggil query/matching)
+  src/lib        auth, validate, crud (factory admin), db-errors
   src/matching   matchCareers(input): fungsi murni + test
-  src/db         client.ts, seed.ts, seed-data.ts (+ seed.test.ts via PGlite)
+  src/db         client.ts, seed.ts, seed-data.ts, make-admin.ts
+  src/test       PGlite db + HTTP client untuk test
   drizzle/       migrations (generated)
 /shared
   src/schema.ts      tabel Drizzle (sumber tunggal skema)
-  src/validators.ts  Zod dari drizzle-zod, dipakai client & server
+  src/validators.ts  Zod dari drizzle-zod (pesan default: locale id), dipakai client & server
+  src/types.ts       tipe respons API
+  src/rules.ts       aturan bersama (semesterRange)
 /docs            riset, keputusan
 ```
 
 ## Dev
 ```
-cp server/.env.example server/.env   # isi DATABASE_URL
+cp server/.env.example server/.env   # isi DATABASE_URL, JWT_SECRET
 npm install
 npm run db:migrate && npm run db:seed
 npm run dev:server   # :3000/api
 npm run dev:client   # Vite, proxy /api → :3000
 npm test             # matching + migrasi/seed (PGlite, tanpa Postgres)
 npm run db:generate  # setelah ubah shared/src/schema.ts
+npm run db:make-admin -- <email>   # jadikan admin (setelah daftar)
 ```
 
 ## Alur utama
@@ -85,17 +92,29 @@ Enum:
 | `recommendations` | id, student_id FK, algo_version, created_at | snapshot |
 | `recommendation_items` | recommendation_id FK, career_id FK, rank, score, breakdown JSONB | |
 
+Hapus mapel yang punya nilai / karier yang ada di hasil rekomendasi → ditolak (FK RESTRICT); bobot ikut terhapus (CASCADE).
+
 Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · subjects N–N competencies · careers N–N competencies.
 
 ## API (`/api`)
 | Method | Path | Akses |
 |---|---|---|
 | POST | /auth/register, /auth/login, /auth/logout | publik |
-| GET/PUT | /me/profile | student |
-| GET | /subjects, /careers, /careers/:id | publik |
-| GET/PUT | /me/grades (bulk upsert) | student |
+| GET | /auth/me | login |
+| GET/PUT | /me/profile (PUT = upsert) | student |
+| GET | /subjects, /schools, /careers, /careers/:id | publik |
+| GET/PUT | /me/grades (PUT = ganti seluruh set; semester dicek vs kelas mapel) | student |
 | POST/GET | /me/recommendations, /me/recommendations/:id | student |
-| CRUD | /admin/subjects, /admin/competencies, /admin/careers, /admin/weights | admin |
+| CRUD | /admin/schools, /admin/subjects, /admin/competencies, /admin/careers (GET, GET/:id, POST, PATCH/:id, DELETE/:id) | admin |
+| GET/PUT/DELETE | /admin/weights/subjects[/:subjectId/:competencyId], /admin/weights/careers[/:careerId/:competencyId] (PUT = upsert) | admin |
+
+- Sesi: JWT HS256 di cookie `token` (httpOnly, SameSite=Lax, 7 hari). `requireAuth(role?)` → 401/403; user & role dibaca dari DB tiap request (akun terhapus → 401 + cookie dihapus).
+- Register selalu `student`; admin via `npm run db:make-admin`.
+- Error constraint DB → 409 (duplikat / masih dipakai) atau 400 (rujukan/validasi), dipetakan di `app.onError`.
+- Mapel hanya 1 tingkat sub-mapel (dicek di /admin/subjects).
+- Error: `{ error, issues? }`, pesan Bahasa Indonesia.
+- App = `createApp({ db, jwtSecret, secureCookie })` → test pakai PGlite (`server/src/test/db.ts`).
+- `breakdown` disimpan beserta kode & nama kompetensi (snapshot).
 
 ## Seed data (`server/src/db/seed-data.ts`, upsert per `code`)
 - `subjects` (19): mapel Kurikulum Merdeka; KKP + 5 sub-mapel (FO, HK, FBS, FP, HDS)
@@ -107,10 +126,20 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 ## Status
 - [x] Skema, migrasi awal, seed, matching engine + test
 - [x] API: /health, /subjects, /careers, /careers/:id
-- [ ] Auth, /me/*, /admin/*
-- [ ] Halaman client
+- [x] Auth, /me/profile, /me/grades, /me/recommendations + test API
+- [x] /admin/* + test
+- [x] Halaman client: daftar/masuk, profil, nilai rapor, hasil, admin (CRUD + bobot)
+- [ ] Belum: halaman katalog karier publik, input nilai massal oleh sekolah
 
 ## Keputusan terbuka
 - Rapor konsentrasi: satu nilai atau per elemen? (skema mendukung keduanya via `parent_id`; satu nilai saja → ranking antar departemen nyaris tidak terbedakan)
 - Bobot awal: siapa yang validasi (guru/HR hotel)?
 - Perlu peran `teacher`/sekolah untuk input nilai massal?
+
+## Rute client
+| Path | Akses | Isi |
+|---|---|---|
+| / | publik | landing → redirect sesuai role bila login |
+| /masuk, /daftar | publik | daftar → /profil |
+| /profil, /nilai, /hasil, /hasil/:id | student | /nilai: toggle rapor konsentrasi dirinci; "Simpan & lihat rekomendasi" |
+| /admin/mapel, /kompetensi, /karier, /sekolah, /bobot | admin | |
