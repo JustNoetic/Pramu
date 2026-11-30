@@ -19,6 +19,8 @@ Prinsip: route tipis · matching = fungsi murni tanpa DB · tanpa layer reposito
 ## Struktur folder
 ```
 /client          React app (React Router, TanStack Query, CSS biasa: src/styles.css)
+  tema           ivory/navy/emas; Cormorant Garamond (judul) + Inter (isi), self-host via @fontsource
+  public/images  foto landing & auth (hero-lobby, auth-suite, dept-*.webp); tanpa foto → gradien
   src/pages      AuthPage, ProfilePage, GradesPage, ResultsPage, ResultDetailPage, admin/*
   src/api        client.ts (fetch wrapper, ApiRequestError) + hooks.ts (query hooks)
   src/components Layout (nav per role, RequireRole), ui (ErrorBox, Field, Meter, …)
@@ -40,15 +42,22 @@ Prinsip: route tipis · matching = fungsi murni tanpa DB · tanpa layer reposito
 
 ## Dev
 ```
-cp server/.env.example server/.env   # isi DATABASE_URL, JWT_SECRET
+run.bat / ./run.sh / npm start   # cek Node 22.12+, install, buat .env, migrate+seed, jalankan API+client (scripts/start.mjs)
+```
+Manual:
+```
+cp server/.env.example server/.env   # isi JWT_SECRET; DATABASE_URL opsional
 npm install
 npm run db:migrate && npm run db:seed
 npm run dev:server   # :3000/api
 npm run dev:client   # Vite, proxy /api → :3000
-npm test             # matching + migrasi/seed (PGlite, tanpa Postgres)
+npm test             # matching + migrasi/seed (PGlite in-memory)
 npm run db:generate  # setelah ubah shared/src/schema.ts
 npm run db:make-admin -- <email>   # jadikan admin (setelah daftar)
 ```
+- DB (`server/src/db/client.ts`): `DATABASE_URL` ada → Postgres; kosong → PGlite file di `server/.data/pglite` (single-process: hentikan server sebelum `db:*`).
+- `db:migrate` = `src/db/migrate.ts` (migrator drizzle-orm, tabel sama dgn `drizzle-kit migrate`).
+- Mode PGlite: seed juga membuat admin demo `admin@pramu.local` / `admin12345`.
 
 ## Alur utama
 1. Siswa daftar → isi profil

@@ -45,9 +45,9 @@ export function ResultDetailPage() {
 function CareerCard({ item, info, featured }: { item: RecommendationItem; info?: Career; featured?: boolean }) {
   const below = item.breakdown.filter((b) => b.belowMin).length;
   return (
-    <details className={`card career ${featured ? 'career-featured' : ''}`} open={featured}>
+    <details className={`card career ${featured ? 'career-featured' : ''} ${item.rank === 1 ? 'career-top' : ''}`} open={featured}>
       <summary>
-        <span className="rank">#{item.rank}</span>
+        <span className="rank">{item.rank}</span>
         <span className="career-main">
           <span className="career-title">{item.career.title}</span>
           <span className="career-meta">
@@ -57,7 +57,7 @@ function CareerCard({ item, info, featured }: { item: RecommendationItem; info?:
           </span>
         </span>
         <span className="score">
-          <strong>{percent(item.score)}</strong>
+          <strong>{percent(item.score)}<small>/100</small></strong>
           <Meter value={item.score} />
         </span>
       </summary>
@@ -69,25 +69,27 @@ function CareerCard({ item, info, featured }: { item: RecommendationItem; info?:
             <p className="small"><span className="muted">Jenjang karier:</span> {info.nextPath}</p>
           </>
         )}
-        <table className="breakdown">
-          <thead>
-            <tr><th>Kompetensi</th><th>Nilaimu</th><th className="num">Min.</th><th className="num">Bobot</th></tr>
-          </thead>
-          <tbody>
-            {[...item.breakdown].sort((a, b) => b.weight - a.weight).map((b) => (
-              <tr key={b.competencyId} className={b.belowMin ? 'row-warn' : ''}>
-                <td>{b.name}</td>
-                <td className="meter-cell">
-                  {b.level === null ? <span className="muted small">Belum ada nilai pendukung</span> : (
-                    <><Meter value={b.level} min={b.minLevel} tone={b.belowMin ? 'warn' : 'ok'} /> <span className="num">{percent(b.level)}</span></>
-                  )}
-                </td>
-                <td className="num">{b.minLevel > 0 ? percent(b.minLevel) : '—'}</td>
-                <td className="num">{b.weight}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="breakdown">
+            <thead>
+              <tr><th>Kompetensi</th><th>Nilaimu</th><th className="num">Min.</th><th className="num">Bobot</th></tr>
+            </thead>
+            <tbody>
+              {[...item.breakdown].sort((a, b) => b.weight - a.weight).map((b) => (
+                <tr key={b.competencyId} className={b.belowMin ? 'row-warn' : ''}>
+                  <td>{b.name}</td>
+                  <td className="meter-cell">
+                    {b.level === null ? <span className="muted small">Belum ada nilai pendukung</span> : (
+                      <><Meter value={b.level} min={b.minLevel} tone={b.belowMin ? 'warn' : 'ok'} /> <span className="num">{percent(b.level)}</span></>
+                    )}
+                  </td>
+                  <td className="num">{b.minLevel > 0 ? percent(b.minLevel) : '—'}</td>
+                  <td className="num">{b.weight}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </details>
   );

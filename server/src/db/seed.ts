@@ -5,9 +5,11 @@ import {
   competencies,
   subjectCompetencies,
   subjects,
+  users,
 } from '@pramu/shared/schema';
 import { type SQL, sql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
+import { hashPassword } from '../lib/auth';
 import type { Db } from './client';
 import * as data from './seed-data';
 
@@ -64,9 +66,19 @@ export async function seed(db: Db) {
   });
 }
 
+/** Demo admin for the local PGlite database only, so a fresh checkout can open /admin right away. */
+export const DEMO_ADMIN = { email: 'admin@pramu.local', password: 'admin12345' };
+
+export async function seedDemoAdmin(db: Db) {
+  await db.insert(users)
+    .values({ email: DEMO_ADMIN.email, passwordHash: await hashPassword(DEMO_ADMIN.password), role: 'admin' })
+    .onConflictDoNothing({ target: users.email });
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { db } = await import('./client');
+  const { closeDb, db, isLocalDb } = await import('./client');
   await seed(db);
-  console.log('Seed selesai.');
-  await db.$client.end();
+  if (isLocalDb) await seedDemoAdmin(db);
+  console.log(isLocalDb ? `Seed selesai. Admin demo: ${DEMO_ADMIN.email} / ${DEMO_ADMIN.password}` : 'Seed selesai.');
+  await closeDb();
 }

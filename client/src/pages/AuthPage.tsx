@@ -38,24 +38,30 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <div className="auth">
-      <div className="card auth-card">
-        <h1>{isLogin ? 'Masuk' : 'Daftar akun'}</h1>
-        <p className="muted">
-          {isLogin ? 'Lanjutkan ke rekomendasi kariermu.' : 'Temukan karier perhotelan yang cocok dengan nilai rapormu.'}
-        </p>
-        <form onSubmit={onSubmit} className="stack" noValidate>
-          <Field label="Email">
-            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </Field>
-          <Field label="Kata sandi" hint={isLogin ? undefined : 'Minimal 8 karakter'}>
-            <input type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </Field>
-          <ErrorBox error={localError ?? submit.error} />
-          <button className="btn btn-primary" disabled={submit.isPending}>{isLogin ? 'Masuk' : 'Daftar'}</button>
-        </form>
-        <p className="muted small">
-          {isLogin ? <>Belum punya akun? <Link to="/daftar">Daftar</Link></> : <>Sudah punya akun? <Link to="/masuk">Masuk</Link></>}
-        </p>
+      <div className="card auth-split">
+        <div className="auth-visual">
+          <p className="eyebrow">Karier perhotelan</p>
+          <blockquote>Setiap karier hebat di hotel dimulai dari langkah pertama.</blockquote>
+        </div>
+        <div className="auth-form">
+          <h1>{isLogin ? 'Masuk' : 'Daftar akun'}</h1>
+          <p className="muted">
+            {isLogin ? 'Lanjutkan ke rekomendasi kariermu.' : 'Temukan karier perhotelan yang cocok dengan nilai rapormu.'}
+          </p>
+          <form onSubmit={onSubmit} className="stack" noValidate>
+            <Field label="Email">
+              <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </Field>
+            <Field label="Kata sandi" hint={isLogin ? undefined : 'Minimal 8 karakter'}>
+              <input type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </Field>
+            <ErrorBox error={localError ?? submit.error} />
+            <button className="btn btn-primary" disabled={submit.isPending}>{isLogin ? 'Masuk' : 'Daftar'}</button>
+          </form>
+          <p className="muted small">
+            {isLogin ? <>Belum punya akun? <Link to="/daftar">Daftar</Link></> : <>Sudah punya akun? <Link to="/masuk">Masuk</Link></>}
+          </p>
+        </div>
       </div>
     </div>
   );

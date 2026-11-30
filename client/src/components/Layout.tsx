@@ -33,7 +33,7 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand">Pramu</Link>
+          <Link to="/" className="brand" aria-label="Pramu, beranda"><Brand /></Link>
           {user && (
             <nav className="nav">
               {nav[user.role].map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
@@ -54,9 +54,22 @@ export function Layout() {
       <main className="container">
         <Outlet />
       </main>
+      <footer className="footer">
+        <div className="footer-inner">
+          <span className="brand"><span className="brand-word">Pramu</span></span>
+          <span>Pemetaan karier perhotelan untuk lulusan SMK Perhotelan</span>
+        </div>
+      </footer>
     </div>
   );
 }
+
+const Brand = () => (
+  <>
+    <span className="brand-mark" aria-hidden="true">P</span>
+    <span className="brand-word">Pramu</span>
+  </>
+);
 
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const { data: user, isPending } = useMe();
