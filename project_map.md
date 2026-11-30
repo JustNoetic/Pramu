@@ -1,0 +1,116 @@
+# Talenta: Project Map
+
+Matching karier perhotelan untuk lulusan SMK Perhotelan, berdasarkan nilai mapel.
+UI/konten: Bahasa Indonesia. Kode/identifier: English.
+Data domain: `docs/riset_kurikulum.md`.
+
+## Stack
+| Layer | Pilihan |
+|---|---|
+| DB | PostgreSQL 16 |
+| Backend | Node.js + Hono, TypeScript |
+| ORM/migrasi | Drizzle ORM + drizzle-kit |
+| Frontend | React + Vite, TypeScript, React Router, TanStack Query |
+| Auth | JWT di httpOnly cookie, bcrypt |
+| Validasi | Zod via `drizzle-zod` + `@hono/zod-validator` (shared client/server) |
+
+Prinsip: route tipis · matching = fungsi murni tanpa DB · tanpa layer repository/service class sampai dibutuhkan.
+
+## Struktur folder
+```
+/client          React app
+  src/pages      Login, Profil, InputNilai, Hasil, Admin/*
+  src/api        fetch wrapper + query hooks
+/server
+  src/routes     Hono routes (validasi + panggil query/matching)
+  src/matching   matchCareers(input): fungsi murni + test
+  src/db         client.ts, seed.ts, seed-data.ts (+ seed.test.ts via PGlite)
+  drizzle/       migrations (generated)
+/shared
+  src/schema.ts      tabel Drizzle (sumber tunggal skema)
+  src/validators.ts  Zod dari drizzle-zod, dipakai client & server
+/docs            riset, keputusan
+```
+
+## Dev
+```
+cp server/.env.example server/.env   # isi DATABASE_URL
+npm install
+npm run db:migrate && npm run db:seed
+npm run dev:server   # :3000/api
+npm run dev:client   # Vite, proxy /api → :3000
+npm test             # matching + migrasi/seed (PGlite, tanpa Postgres)
+npm run db:generate  # setelah ubah shared/src/schema.ts
+```
+
+## Alur utama
+1. Siswa daftar → isi profil
+2. Input nilai rapor per mapel per semester (1–6)
+3. `POST /recommendations` → engine hitung skor → simpan snapshot
+4. Tampilkan ranking karier + breakdown kompetensi
+
+Input matching: nilai mapel saja.
+
+## Matching engine (`server/src/matching`)
+```
+grade(s,m)   = rata-rata nilai mapel m (semua semester) / 100
+comp(s,k)    = Σm w(m,k)·grade(s,m) / Σm w(m,k)          # profil kompetensi siswa
+fit(s,c)     = Σk w(c,k)·comp(s,k) / Σk w(c,k)            # cocok dgn karier
+score(s,c)   = fit × 0.8^n   # n = jumlah kompetensi dgn comp(s,k) < min(c,k)
+```
+- Mapel induk (KKP) diabaikan bila ada sub-mapelnya yang bernilai (hindari hitung ganda).
+- Kompetensi tanpa nilai pendukung = 0 dan ditandai `level: null` di breakdown.
+- Bobot ada di DB, jadi bisa diatur admin tanpa deploy.
+- `algo_version` disimpan per hasil agar hasil lama tetap bisa direproduksi.
+
+## Skema DB
+Enum:
+- `role`: student | admin
+- `gender`: L | P
+- `subject_group`: umum | kejuruan | konsentrasi | pilihan | mulok | pkl
+- `department`: front_office | housekeeping | fnb_service | fnb_production | general
+- `competency_type`: hard | soft
+
+| Tabel | Kolom | Catatan |
+|---|---|---|
+| `users` | id, email UQ, password_hash, role, created_at | |
+| `schools` | id, npsn UQ, name, city | |
+| `student_profiles` | user_id PK/FK, full_name, school_id FK, graduation_year, gender? | 1:1 users |
+| `subjects` | id, code UQ, name, group, class_from, class_to (10–12), parent_id FK? | `parent_id`: sub-mapel konsentrasi (FO/HK/F&B) bila rapor dirinci |
+| `competencies` | id, code UQ, name, type, department | dari elemen CP + soft skill |
+| `subject_competencies` | subject_id FK, competency_id FK, weight 0–1 | PK gabungan |
+| `grades` | id, student_id FK, subject_id FK, semester 1–6, score 0–100 | UQ(student, subject, semester) |
+| `careers` | id, code UQ, title, department, kkni_level?, description, next_path | kkni_level null = di luar KKNI (wirausaha) |
+| `career_competencies` | career_id FK, competency_id FK, weight 0–1, min_level 0–1 | PK gabungan |
+| `recommendations` | id, student_id FK, algo_version, created_at | snapshot |
+| `recommendation_items` | recommendation_id FK, career_id FK, rank, score, breakdown JSONB | |
+
+Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · subjects N–N competencies · careers N–N competencies.
+
+## API (`/api`)
+| Method | Path | Akses |
+|---|---|---|
+| POST | /auth/register, /auth/login, /auth/logout | publik |
+| GET/PUT | /me/profile | student |
+| GET | /subjects, /careers, /careers/:id | publik |
+| GET/PUT | /me/grades (bulk upsert) | student |
+| POST/GET | /me/recommendations, /me/recommendations/:id | student |
+| CRUD | /admin/subjects, /admin/competencies, /admin/careers, /admin/weights | admin |
+
+## Seed data (`server/src/db/seed-data.ts`, upsert per `code`)
+- `subjects` (19): mapel Kurikulum Merdeka; KKP + 5 sub-mapel (FO, HK, FBS, FP, HDS)
+- `competencies` (27): elemen CP Fase E/F + umum + soft skill
+- `careers` (20): jabatan entry-level (lihat riset)
+- Agama, Pancasila, Sejarah tidak dipetakan (tidak membedakan karier)
+- Bobot awal: tebakan manual, perlu review praktisi/guru
+
+## Status
+- [x] Skema, migrasi awal, seed, matching engine + test
+- [x] API: /health, /subjects, /careers, /careers/:id
+- [ ] Auth, /me/*, /admin/*
+- [ ] Halaman client
+
+## Keputusan terbuka
+- Rapor konsentrasi: satu nilai atau per elemen? (skema mendukung keduanya via `parent_id`; satu nilai saja → ranking antar departemen nyaris tidak terbedakan)
+- Bobot awal: siapa yang validasi (guru/HR hotel)?
+- Perlu peran `teacher`/sekolah untuk input nilai massal?

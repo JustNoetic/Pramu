@@ -1,0 +1,72 @@
+// Upserts seed data by code. Re-running resets seeded rows to defaults; admin-added rows are kept.
+import {
+  careerCompetencies,
+  careers,
+  competencies,
+  subjectCompetencies,
+  subjects,
+} from '@talenta/shared/schema';
+import { type SQL, sql } from 'drizzle-orm';
+import { pathToFileURL } from 'node:url';
+import type { Db } from './client';
+import * as data from './seed-data';
+
+/** `set` clause for upserts: col = excluded.col (camelCase key → snake_case column). */
+const excluded = <K extends string>(...cols: K[]) =>
+  Object.fromEntries(cols.map((c) => [c, sql.raw(`excluded.${c.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`)])) as Record<K, SQL>;
+
+const idMap = (rows: { id: number; code: string }[]) => new Map(rows.map((r) => [r.code, r.id]));
+const need = (map: Map<string, number>, code: string) => {
+  const id = map.get(code);
+  if (id === undefined) throw new Error(`Seed: kode tidak dikenal "${code}"`);
+  return id;
+};
+
+export async function seed(db: Db) {
+  await db.transaction(async (tx) => {
+    const compIds = idMap(
+      await tx.insert(competencies).values(data.competencies)
+        .onConflictDoUpdate({ target: competencies.code, set: excluded('name', 'type', 'department') })
+        .returning({ id: competencies.id, code: competencies.code }),
+    );
+
+    // Parents first so children can reference them.
+    const subjectSet = excluded('name', 'group', 'classFrom', 'classTo', 'parentId');
+    const parents = data.subjects.filter((s) => !s.parent);
+    const subjIds = idMap(
+      await tx.insert(subjects).values(parents.map(({ parent, ...s }) => ({ ...s, parentId: null })))
+        .onConflictDoUpdate({ target: subjects.code, set: subjectSet })
+        .returning({ id: subjects.id, code: subjects.code }),
+    );
+    const children = data.subjects.filter((s) => s.parent);
+    for (const row of await tx.insert(subjects)
+      .values(children.map(({ parent, ...s }) => ({ ...s, parentId: need(subjIds, parent!) })))
+      .onConflictDoUpdate({ target: subjects.code, set: subjectSet })
+      .returning({ id: subjects.id, code: subjects.code })) {
+      subjIds.set(row.code, row.id);
+    }
+
+    await tx.insert(subjectCompetencies)
+      .values(data.subjectCompetencies.map(([s, k, weight]) => ({ subjectId: need(subjIds, s), competencyId: need(compIds, k), weight })))
+      .onConflictDoUpdate({ target: [subjectCompetencies.subjectId, subjectCompetencies.competencyId], set: excluded('weight') });
+
+    const careerIds = idMap(
+      await tx.insert(careers).values(data.careers.map(({ competencies: _, ...c }) => c))
+        .onConflictDoUpdate({ target: careers.code, set: excluded('title', 'department', 'kkniLevel', 'description', 'nextPath') })
+        .returning({ id: careers.id, code: careers.code }),
+    );
+
+    await tx.insert(careerCompetencies)
+      .values(data.careers.flatMap((c) =>
+        c.competencies.map(([k, weight, minLevel]) => ({ careerId: need(careerIds, c.code), competencyId: need(compIds, k), weight, minLevel })),
+      ))
+      .onConflictDoUpdate({ target: [careerCompetencies.careerId, careerCompetencies.competencyId], set: excluded('weight', 'minLevel') });
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { db } = await import('./client');
+  await seed(db);
+  console.log('Seed selesai.');
+  await db.$client.end();
+}
