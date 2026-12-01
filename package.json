@@ -11,6 +11,7 @@
     "start": "node scripts/start.mjs",
     "build": "npm run build -w client",
     "start:prod": "npm run start -w server",
+    "vercel-build": "node scripts/build-vercel.mjs",
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "typecheck": "npm run typecheck --workspaces",
@@ -21,6 +22,7 @@
     "db:make-admin": "npm run db:make-admin -w server --"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   },
   "engines": {

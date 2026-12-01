@@ -19,14 +19,13 @@ Akun admin demo: `admin@pramu.local` / `admin12345`. Akun siswa: daftar lewat ha
 - Default: **PGlite** (Postgres tertanam), data di `server/.data/`. Hapus folder itu untuk reset.
 - Postgres sungguhan: isi `DATABASE_URL` di `server/.env` (admin demo tidak dibuat; pakai `npm run db:make-admin -- <email>`).
 
-## Deploy (gratis: Render + Neon)
+## Deploy (gratis: Vercel + Neon)
 
-Satu web service Render menyajikan API dan hasil build client dari origin yang sama (cookie sesi tetap first-party). Konfigurasi di [render.yaml](render.yaml).
+Vercel menyajikan client (CDN) dan API (fungsi serverless Hono) dari domain yang sama, jadi cookie sesi tetap first-party. Build: `npm run vercel-build` ([scripts/build-vercel.mjs](scripts/build-vercel.mjs)) → `.vercel/output`.
 
-- Build: `npm ci --include=dev && npm run build` · Start: `npm run start:prod`
-- Saat start (`NODE_ENV=production`): migrasi otomatis; seed hanya bila database masih kosong.
-- Env: `DATABASE_URL` (Neon, koneksi langsung/non-pooled), `JWT_SECRET` (dibuat Render), `NODE_ENV=production`.
+- Env di Vercel: `DATABASE_URL` (Neon **pooled**), `DATABASE_URL_UNPOOLED` (Neon **direct**, untuk migrasi), `JWT_SECRET` (≥32 karakter acak).
+- Setiap deploy: migrasi otomatis; seed hanya bila database masih kosong.
 - Admin: daftar di situs, lalu di Neon SQL Editor: `UPDATE users SET role = 'admin' WHERE email = '<email>';`
-- Paket gratis Render tidur setelah ±15 menit tanpa akses; buka pertama bisa butuh ±1 menit.
+- Host Node biasa (non-serverless): `npm run build` lalu `NODE_ENV=production npm run start:prod`.
 
 Detail arsitektur, skema, dan API: [project_map.md](project_map.md).

@@ -30,6 +30,7 @@ export function createApp(config: AppConfig) {
       console.error(err);
       return c.json({ error: 'Terjadi kesalahan pada server' }, 500);
     })
+    .notFound((c) => c.json({ error: 'Tidak ditemukan' }, 404))
     .get('/health', (c) => c.json({ ok: true }))
     .route('/auth', auth)
     .route('/me', me)

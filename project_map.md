@@ -59,10 +59,15 @@ npm run db:make-admin -- <email>   # jadikan admin (setelah daftar)
 - `db:migrate` = `src/db/migrate.ts` (migrator drizzle-orm, tabel sama dgn `drizzle-kit migrate`).
 - Mode PGlite: seed juga membuat admin demo `admin@pramu.local` / `admin12345`.
 
-## Produksi (Render + Neon, `render.yaml`)
-- `npm run build` (client → `client/dist`) · `npm run start:prod` (tsx, `NODE_ENV=production`)
-- `server/src/index.ts` produksi: `migrateDb()` + `seedIfEmpty()` saat boot, lalu Hono menyajikan `client/dist` (SPA fallback ke index.html; `/api/*` tak dikenal → 404 JSON; `/assets/*` cache immutable).
-- Satu origin → cookie `Secure; SameSite=Lax` tetap first-party.
+## Produksi
+Vercel + Neon (utama):
+- `npm run vercel-build` = `scripts/build-vercel.mjs` → `.vercel/output` (Build Output API v3): `static/` = client/dist, `functions/api.func` = bundel esbuild `server/src/vercel.ts` (Node 22, region sin1), `config.json` = file statis → `/api*` ke fungsi → SPA fallback index.html.
+- Build juga jalankan `server/src/db/deploy.ts` (migrate + `seedIfEmpty`) via `DATABASE_URL_UNPOOLED`.
+- Runtime fungsi pakai `DATABASE_URL` pooled, `prepare: false` (pooler Neon berbagi koneksi).
+
+Host Node biasa: `npm run build` · `npm run start:prod` (`NODE_ENV=production`: `index.ts` migrate + `seedIfEmpty` saat boot, lalu sajikan `client/dist`).
+
+Satu origin di kedua mode → cookie `Secure; SameSite=Lax` tetap first-party.
 
 ## Alur utama
 1. Siswa daftar → isi profil
