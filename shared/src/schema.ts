@@ -2,6 +2,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  boolean,
   check,
   integer,
   jsonb,
@@ -17,40 +18,44 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-export const roleEnum = pgEnum('role', ['student', 'admin']);
+export const roleEnum = pgEnum('role', ['student', 'teacher', 'admin']);
 export const genderEnum = pgEnum('gender', ['L', 'P']);
 export const subjectGroupEnum = pgEnum('subject_group', ['umum', 'kejuruan', 'konsentrasi', 'pilihan', 'mulok', 'pkl']);
 export const departmentEnum = pgEnum('department', ['front_office', 'housekeeping', 'fnb_service', 'fnb_production', 'general']);
-export const competencyTypeEnum = pgEnum('competency_type', ['hard', 'soft']);
+export const abilityTypeEnum = pgEnum('ability_type', ['hard', 'soft']);
 
 export type Role = (typeof roleEnum.enumValues)[number];
+export type Gender = (typeof genderEnum.enumValues)[number];
 export type SubjectGroup = (typeof subjectGroupEnum.enumValues)[number];
 export type Department = (typeof departmentEnum.enumValues)[number];
-export type CompetencyType = (typeof competencyTypeEnum.enumValues)[number];
+export type AbilityType = (typeof abilityTypeEnum.enumValues)[number];
 
 const weight = () => real().notNull();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
-export const users = pgTable('users', {
-  id: serial().primaryKey(),
-  email: varchar({ length: 255 }).notNull().unique(),
-  passwordHash: text().notNull(),
-  role: roleEnum().notNull().default('student'),
-  createdAt: createdAt(),
-});
-
-export const schools = pgTable('schools', {
-  id: serial().primaryKey(),
-  npsn: varchar({ length: 8 }).notNull().unique(),
-  name: text().notNull(),
-  city: text().notNull(),
-});
+// Staff (teacher/admin) log in with email, students with NIS. Accounts are created by staff, never self-registered.
+export const users = pgTable(
+  'users',
+  {
+    id: serial().primaryKey(),
+    role: roleEnum().notNull(),
+    name: text().notNull(),
+    email: varchar({ length: 255 }).unique(),
+    nis: varchar({ length: 20 }).unique(),
+    passwordHash: text().notNull(),
+    mustChangePassword: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('users_login', sql`case when ${t.role} = 'student' then ${t.nis} is not null and ${t.email} is null
+      else ${t.email} is not null and ${t.nis} is null end`),
+  ],
+);
 
 export const studentProfiles = pgTable('student_profiles', {
   userId: integer().primaryKey().references(() => users.id, { onDelete: 'cascade' }),
-  fullName: text().notNull(),
-  schoolId: integer().references(() => schools.id),
-  graduationYear: smallint().notNull(),
+  className: varchar({ length: 32 }),
+  graduationYear: smallint(),
   gender: genderEnum(),
 });
 
@@ -69,24 +74,25 @@ export const subjects = pgTable(
   (t) => [check('subjects_class_range', sql`${t.classFrom} between 10 and ${t.classTo} and ${t.classTo} <= 12`)],
 );
 
-export const competencies = pgTable('competencies', {
+// Matching dimensions ("Kemampuan"). Not the school's Kompetensi assessments.
+export const abilities = pgTable('abilities', {
   id: serial().primaryKey(),
   code: varchar({ length: 32 }).notNull().unique(),
   name: text().notNull(),
-  type: competencyTypeEnum().notNull(),
+  type: abilityTypeEnum().notNull(),
   department: departmentEnum().notNull(),
 });
 
-export const subjectCompetencies = pgTable(
-  'subject_competencies',
+export const subjectAbilities = pgTable(
+  'subject_abilities',
   {
     subjectId: integer().notNull().references(() => subjects.id, { onDelete: 'cascade' }),
-    competencyId: integer().notNull().references(() => competencies.id, { onDelete: 'cascade' }),
+    abilityId: integer().notNull().references(() => abilities.id, { onDelete: 'cascade' }),
     weight: weight(),
   },
   (t) => [
-    primaryKey({ columns: [t.subjectId, t.competencyId] }),
-    check('subject_competencies_weight', sql`${t.weight} between 0 and 1`),
+    primaryKey({ columns: [t.subjectId, t.abilityId] }),
+    check('subject_abilities_weight', sql`${t.weight} between 0 and 1`),
   ],
 );
 
@@ -116,18 +122,18 @@ export const careers = pgTable('careers', {
   nextPath: text().notNull(),
 });
 
-export const careerCompetencies = pgTable(
-  'career_competencies',
+export const careerAbilities = pgTable(
+  'career_abilities',
   {
     careerId: integer().notNull().references(() => careers.id, { onDelete: 'cascade' }),
-    competencyId: integer().notNull().references(() => competencies.id, { onDelete: 'cascade' }),
+    abilityId: integer().notNull().references(() => abilities.id, { onDelete: 'cascade' }),
     weight: weight(),
     minLevel: real().notNull().default(0),
   },
   (t) => [
-    primaryKey({ columns: [t.careerId, t.competencyId] }),
-    check('career_competencies_weight', sql`${t.weight} between 0 and 1`),
-    check('career_competencies_min_level', sql`${t.minLevel} between 0 and 1`),
+    primaryKey({ columns: [t.careerId, t.abilityId] }),
+    check('career_abilities_weight', sql`${t.weight} between 0 and 1`),
+    check('career_abilities_min_level', sql`${t.minLevel} between 0 and 1`),
   ],
 );
 
@@ -159,23 +165,22 @@ export const usersRelations = relations(users, ({ one, many }) => ({
 
 export const studentProfilesRelations = relations(studentProfiles, ({ one }) => ({
   user: one(users, { fields: [studentProfiles.userId], references: [users.id] }),
-  school: one(schools, { fields: [studentProfiles.schoolId], references: [schools.id] }),
 }));
 
 export const subjectsRelations = relations(subjects, ({ one, many }) => ({
   parent: one(subjects, { fields: [subjects.parentId], references: [subjects.id], relationName: 'subject_parent' }),
   children: many(subjects, { relationName: 'subject_parent' }),
-  competencies: many(subjectCompetencies),
+  abilities: many(subjectAbilities),
 }));
 
-export const competenciesRelations = relations(competencies, ({ many }) => ({
-  subjects: many(subjectCompetencies),
-  careers: many(careerCompetencies),
+export const abilitiesRelations = relations(abilities, ({ many }) => ({
+  subjects: many(subjectAbilities),
+  careers: many(careerAbilities),
 }));
 
-export const subjectCompetenciesRelations = relations(subjectCompetencies, ({ one }) => ({
-  subject: one(subjects, { fields: [subjectCompetencies.subjectId], references: [subjects.id] }),
-  competency: one(competencies, { fields: [subjectCompetencies.competencyId], references: [competencies.id] }),
+export const subjectAbilitiesRelations = relations(subjectAbilities, ({ one }) => ({
+  subject: one(subjects, { fields: [subjectAbilities.subjectId], references: [subjects.id] }),
+  ability: one(abilities, { fields: [subjectAbilities.abilityId], references: [abilities.id] }),
 }));
 
 export const gradesRelations = relations(grades, ({ one }) => ({
@@ -184,12 +189,12 @@ export const gradesRelations = relations(grades, ({ one }) => ({
 }));
 
 export const careersRelations = relations(careers, ({ many }) => ({
-  competencies: many(careerCompetencies),
+  abilities: many(careerAbilities),
 }));
 
-export const careerCompetenciesRelations = relations(careerCompetencies, ({ one }) => ({
-  career: one(careers, { fields: [careerCompetencies.careerId], references: [careers.id] }),
-  competency: one(competencies, { fields: [careerCompetencies.competencyId], references: [competencies.id] }),
+export const careerAbilitiesRelations = relations(careerAbilities, ({ one }) => ({
+  career: one(careers, { fields: [careerAbilities.careerId], references: [careers.id] }),
+  ability: one(abilities, { fields: [careerAbilities.abilityId], references: [abilities.id] }),
 }));
 
 export const recommendationsRelations = relations(recommendations, ({ one, many }) => ({

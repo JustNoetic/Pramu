@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppConfig, AppEnv } from './env';
 import { requireAuth } from './lib/auth';
 import { dbErrorResponse } from './lib/db-errors';
+import { students } from './routes/accounts';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalog } from './routes/catalog';
@@ -14,6 +15,11 @@ const me = new Hono<AppEnv>()
   .route('/profile', profile)
   .route('/grades', grades)
   .route('/recommendations', recommendations);
+
+/** Teacher area; admins may use it too. */
+const teacher = new Hono<AppEnv>()
+  .use(requireAuth(['teacher', 'admin']))
+  .route('/students', students);
 
 export function createApp(config: AppConfig) {
   return new Hono<AppEnv>()
@@ -34,6 +40,7 @@ export function createApp(config: AppConfig) {
     .get('/health', (c) => c.json({ ok: true }))
     .route('/auth', auth)
     .route('/me', me)
+    .route('/teacher', teacher)
     .route('/admin', admin)
     .route('/', catalog);
 }

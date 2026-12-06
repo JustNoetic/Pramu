@@ -1,12 +1,12 @@
 // Upserts seed data by code. Re-running resets seeded rows to defaults; admin-added rows are kept.
 import {
-  careerCompetencies,
+  abilities,
+  careerAbilities,
   careers,
-  competencies,
-  subjectCompetencies,
+  subjectAbilities,
   subjects,
   users,
-} from '@pramu/shared/schema';
+} from '@panca-talent/shared/schema';
 import { type SQL, sql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { hashPassword } from '../lib/auth';
@@ -26,10 +26,10 @@ const need = (map: Map<string, number>, code: string) => {
 
 export async function seed(db: Db) {
   await db.transaction(async (tx) => {
-    const compIds = idMap(
-      await tx.insert(competencies).values(data.competencies)
-        .onConflictDoUpdate({ target: competencies.code, set: excluded('name', 'type', 'department') })
-        .returning({ id: competencies.id, code: competencies.code }),
+    const abilityIds = idMap(
+      await tx.insert(abilities).values(data.abilities)
+        .onConflictDoUpdate({ target: abilities.code, set: excluded('name', 'type', 'department') })
+        .returning({ id: abilities.id, code: abilities.code }),
     );
 
     // Parents first so children can reference them.
@@ -48,21 +48,21 @@ export async function seed(db: Db) {
       subjIds.set(row.code, row.id);
     }
 
-    await tx.insert(subjectCompetencies)
-      .values(data.subjectCompetencies.map(([s, k, weight]) => ({ subjectId: need(subjIds, s), competencyId: need(compIds, k), weight })))
-      .onConflictDoUpdate({ target: [subjectCompetencies.subjectId, subjectCompetencies.competencyId], set: excluded('weight') });
+    await tx.insert(subjectAbilities)
+      .values(data.subjectAbilities.map(([s, k, weight]) => ({ subjectId: need(subjIds, s), abilityId: need(abilityIds, k), weight })))
+      .onConflictDoUpdate({ target: [subjectAbilities.subjectId, subjectAbilities.abilityId], set: excluded('weight') });
 
     const careerIds = idMap(
-      await tx.insert(careers).values(data.careers.map(({ competencies: _, ...c }) => c))
+      await tx.insert(careers).values(data.careers.map(({ abilities: _, ...c }) => c))
         .onConflictDoUpdate({ target: careers.code, set: excluded('title', 'department', 'kkniLevel', 'description', 'nextPath') })
         .returning({ id: careers.id, code: careers.code }),
     );
 
-    await tx.insert(careerCompetencies)
+    await tx.insert(careerAbilities)
       .values(data.careers.flatMap((c) =>
-        c.competencies.map(([k, weight, minLevel]) => ({ careerId: need(careerIds, c.code), competencyId: need(compIds, k), weight, minLevel })),
+        c.abilities.map(([k, weight, minLevel]) => ({ careerId: need(careerIds, c.code), abilityId: need(abilityIds, k), weight, minLevel })),
       ))
-      .onConflictDoUpdate({ target: [careerCompetencies.careerId, careerCompetencies.competencyId], set: excluded('weight', 'minLevel') });
+      .onConflictDoUpdate({ target: [careerAbilities.careerId, careerAbilities.abilityId], set: excluded('weight', 'minLevel') });
   });
 }
 
@@ -78,11 +78,17 @@ export async function seedIfEmpty(db: Db) {
 }
 
 /** Demo admin for the local PGlite database only, so a fresh checkout can open /admin right away. */
-export const DEMO_ADMIN = { email: 'admin@pramu.local', password: 'admin12345' };
+export const DEMO_ADMIN = { email: 'admin@pancatalent.local', password: 'admin12345' };
 
 export async function seedDemoAdmin(db: Db) {
   await db.insert(users)
-    .values({ email: DEMO_ADMIN.email, passwordHash: await hashPassword(DEMO_ADMIN.password), role: 'admin' })
+    .values({
+      role: 'admin',
+      name: 'Admin Demo',
+      email: DEMO_ADMIN.email,
+      passwordHash: await hashPassword(DEMO_ADMIN.password),
+      mustChangePassword: false,
+    })
     .onConflictDoNothing({ target: users.email });
 }
 

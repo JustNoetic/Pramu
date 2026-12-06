@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Layout, RequireRole } from './components/Layout';
-import { AdminCareers, AdminCompetencies, AdminSchools, AdminSubjects } from './pages/admin/resources';
+import { AdminAbilities, AdminCareers, AdminSubjects } from './pages/admin/resources';
 import { WeightsPage } from './pages/admin/WeightsPage';
-import { AuthPage } from './pages/AuthPage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { GradesPage } from './pages/GradesPage';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ResultDetailPage } from './pages/ResultDetailPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { AdminTeachers, TeacherStudents } from './pages/staff/accounts';
 
 const student = (el: ReactNode) => <RequireRole role="student">{el}</RequireRole>;
+const staff = (el: ReactNode) => <RequireRole role={['teacher', 'admin']}>{el}</RequireRole>;
 const admin = (el: ReactNode) => <RequireRole role="admin">{el}</RequireRole>;
 
 export function App() {
@@ -18,20 +21,25 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        <Route path="masuk" element={<AuthPage mode="login" />} />
-        <Route path="daftar" element={<AuthPage mode="register" />} />
+        <Route path="masuk" element={<LoginPage />} />
+        <Route path="ganti-sandi" element={<ChangePasswordPage />} />
 
         <Route path="profil" element={student(<ProfilePage />)} />
         <Route path="nilai" element={student(<GradesPage />)} />
         <Route path="hasil" element={student(<ResultsPage />)} />
         <Route path="hasil/:id" element={student(<ResultDetailPage />)} />
 
+        <Route path="guru">
+          <Route index element={<Navigate to="siswa" replace />} />
+          <Route path="siswa" element={staff(<TeacherStudents />)} />
+        </Route>
+
         <Route path="admin">
-          <Route index element={<Navigate to="mapel" replace />} />
+          <Route index element={<Navigate to="guru" replace />} />
+          <Route path="guru" element={admin(<AdminTeachers />)} />
           <Route path="mapel" element={admin(<AdminSubjects />)} />
-          <Route path="kompetensi" element={admin(<AdminCompetencies />)} />
+          <Route path="kemampuan" element={admin(<AdminAbilities />)} />
           <Route path="karier" element={admin(<AdminCareers />)} />
-          <Route path="sekolah" element={admin(<AdminSchools />)} />
           <Route path="bobot" element={admin(<WeightsPage />)} />
         </Route>
 

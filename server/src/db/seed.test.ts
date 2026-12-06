@@ -1,4 +1,4 @@
-import * as schema from '@pramu/shared/schema';
+import * as schema from '@panca-talent/shared/schema';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { createTestDb } from '../test/db';
@@ -11,10 +11,10 @@ it('migrations apply and seed is idempotent', async () => {
   await seed(db);
 
   expect(await db.$count(schema.subjects)).toBe(data.subjects.length);
-  expect(await db.$count(schema.competencies)).toBe(data.competencies.length);
+  expect(await db.$count(schema.abilities)).toBe(data.abilities.length);
   expect(await db.$count(schema.careers)).toBe(data.careers.length);
-  expect(await db.$count(schema.subjectCompetencies)).toBe(data.subjectCompetencies.length);
-  expect(await db.$count(schema.careerCompetencies)).toBe(data.careers.reduce((n, c) => n + c.competencies.length, 0));
+  expect(await db.$count(schema.subjectAbilities)).toBe(data.subjectAbilities.length);
+  expect(await db.$count(schema.careerAbilities)).toBe(data.careers.reduce((n, c) => n + c.abilities.length, 0));
 
   const fo = await db.query.subjects.findFirst({ where: eq(schema.subjects.code, 'KKP_FO'), with: { parent: true } });
   expect(fo?.parent?.code).toBe('KKP');

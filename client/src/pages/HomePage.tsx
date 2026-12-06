@@ -1,13 +1,13 @@
-import type { Department } from '@pramu/shared';
+import type { Department } from '@panca-talent/shared';
 import { Link, Navigate } from 'react-router';
 import { useMe } from '../api/hooks';
 import { Loading } from '../components/ui';
 import { departmentLabel, homeFor } from '../lib/labels';
 
 const steps: [string, string, string][] = [
-  ['I', 'Isi profil', 'Nama, sekolah, dan tahun lulus.'],
-  ['II', 'Masukkan nilai rapor', 'Nilai setiap mapel untuk semester 1–6.'],
-  ['III', 'Lihat rekomendasi', 'Peringkat jabatan beserta rincian kompetensi yang mendukungnya.'],
+  ['I', 'Asesmen guru', 'Guru menilai karakter Pancawaluya dan kompetensi praktik perhotelan setiap siswa.'],
+  ['II', 'Nilai & prestasi', 'Siswa mengisi nilai rapor dan prestasi; guru memverifikasinya.'],
+  ['III', 'Rekomendasi karier', 'Peringkat jabatan perhotelan beserta rincian kemampuan yang mendukungnya.'],
 ];
 
 const departments: [Department, string][] = [
@@ -25,16 +25,15 @@ export function HomePage() {
     <>
       <section className="hero-full">
         <div className="hero-inner">
-          <p className="eyebrow">Untuk lulusan SMK Perhotelan</p>
-          <h1>Karier perhotelan yang <em>cocok</em> dengan nilai rapormu</h1>
+          <p className="eyebrow">Perhotelan · SMK Negeri 1 Cisarua</p>
+          <h1>Kenali talentamu, temukan karier yang <em>cocok</em></h1>
           <span className="rule" />
           <p className="hero-lead">
-            Masukkan nilai rapor semester 1–6, dan Pramu mencocokkannya dengan kompetensi 20 jabatan entry-level
-            di Front Office, Housekeeping, F&amp;B, dan lainnya.
+            Panca Talent merangkum asesmen karakter Pancawaluya, kompetensi praktik, nilai rapor, dan prestasi,
+            lalu mencocokkannya dengan 20 jabatan entry-level di Front Office, Housekeeping, F&amp;B, dan lainnya.
           </p>
           <div className="row">
-            <Link to="/daftar" className="btn btn-gold btn-lg">Mulai sekarang</Link>
-            <Link to="/masuk" className="btn btn-outline-light btn-lg">Sudah punya akun</Link>
+            <Link to="/masuk" className="btn btn-gold btn-lg">Masuk</Link>
           </div>
         </div>
       </section>
@@ -74,7 +73,8 @@ export function HomePage() {
 
       <section className="landing-cta">
         <h2>Siap menemukan jabatan pertamamu?</h2>
-        <Link to="/daftar" className="btn btn-primary btn-lg">Daftar gratis</Link>
+        <p className="muted">Akun siswa dibuat oleh guru. Masuk dengan NIS dan kata sandi dari gurumu.</p>
+        <Link to="/masuk" className="btn btn-primary btn-lg">Masuk</Link>
       </section>
     </>
   );

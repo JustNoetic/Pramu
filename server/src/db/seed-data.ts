@@ -1,9 +1,9 @@
 // Seed data (codes, not ids). Source: docs/riset_kurikulum.md. Weights = initial guesses, to be reviewed.
 // Agama, Pancasila, Sejarah: graded but not mapped. They don't differentiate between hotel careers.
-import type { CompetencyType, Department, SubjectGroup } from '@pramu/shared/schema';
+import type { AbilityType, Department, SubjectGroup } from '@panca-talent/shared/schema';
 
 type Subject = { code: string; name: string; group: SubjectGroup; classFrom: number; classTo: number; parent?: string };
-type Competency = { code: string; name: string; type: CompetencyType; department: Department };
+type Ability = { code: string; name: string; type: AbilityType; department: Department };
 type Career = {
   code: string;
   title: string;
@@ -11,8 +11,8 @@ type Career = {
   kkniLevel: number | null;
   description: string;
   nextPath: string;
-  /** [competencyCode, weight, minLevel] */
-  competencies: [string, number, number][];
+  /** [abilityCode, weight, minLevel] */
+  abilities: [string, number, number][];
 };
 
 export const subjects: Subject[] = [
@@ -37,7 +37,7 @@ export const subjects: Subject[] = [
   { code: 'PKL', name: 'Praktik Kerja Lapangan', group: 'pkl', classFrom: 12, classTo: 12 },
 ];
 
-export const competencies: Competency[] = [
+export const abilities: Ability[] = [
   { code: 'FO_RESV', name: 'Reservasi kamar', type: 'hard', department: 'front_office' },
   { code: 'FO_RECEPTION', name: 'Resepsi & registrasi tamu', type: 'hard', department: 'front_office' },
   { code: 'FO_PORTER', name: 'Layanan porter / bell', type: 'hard', department: 'front_office' },
@@ -72,8 +72,8 @@ const HK = ['HK_ROOM', 'HK_PUBLIC', 'HK_GUEST', 'HK_FLORAL', 'HK_LINEN', 'HK_LAU
 const FBS = ['FBS_SERVICE', 'FBS_ROOMSVC', 'FBS_BEVERAGE', 'FBS_STORE'];
 const all = (subject: string, codes: string[], w: number) => codes.map((k): [string, string, number] => [subject, k, w]);
 
-/** [subjectCode, competencyCode, weight] */
-export const subjectCompetencies: [string, string, number][] = [
+/** [subjectCode, abilityCode, weight] */
+export const subjectAbilities: [string, string, number][] = [
   ['BINDO', 'SOFT_COMM', 1],
   ['PJOK', 'GEN_FITNESS', 1],
   ['SENBUD', 'SOFT_CREATIVITY', 1],
@@ -107,124 +107,124 @@ export const careers: Career[] = [
     code: 'BELL_ATTENDANT', title: 'Bell Attendant / Porter', department: 'front_office', kkniLevel: 2,
     description: 'Membawa barang tamu, mengantar tamu ke kamar, dan memberi informasi fasilitas hotel.',
     nextPath: 'Bell Captain → Concierge',
-    competencies: [['FO_PORTER', 1, 0.7], ['GEN_FITNESS', 0.7, 0.65], ['SOFT_SERVICE', 0.6, 0], ['FO_INFO', 0.5, 0], ['SOFT_ENGLISH', 0.4, 0]],
+    abilities: [['FO_PORTER', 1, 0.7], ['GEN_FITNESS', 0.7, 0.65], ['SOFT_SERVICE', 0.6, 0], ['FO_INFO', 0.5, 0], ['SOFT_ENGLISH', 0.4, 0]],
   },
   {
     code: 'FRONT_DESK_AGENT', title: 'Front Desk Agent / Resepsionis', department: 'front_office', kkniLevel: 3,
     description: 'Menangani check-in/check-out, registrasi, dan pembayaran tamu di meja depan.',
     nextPath: 'Senior Front Desk Agent → Front Office Supervisor',
-    competencies: [['FO_RECEPTION', 1, 0.75], ['SOFT_ENGLISH', 0.9, 0.7], ['FO_CASHIER', 0.7, 0], ['SOFT_SERVICE', 0.7, 0], ['FO_INFO', 0.6, 0], ['SOFT_COMM', 0.6, 0], ['GEN_DIGITAL', 0.5, 0]],
+    abilities: [['FO_RECEPTION', 1, 0.75], ['SOFT_ENGLISH', 0.9, 0.7], ['FO_CASHIER', 0.7, 0], ['SOFT_SERVICE', 0.7, 0], ['FO_INFO', 0.6, 0], ['SOFT_COMM', 0.6, 0], ['GEN_DIGITAL', 0.5, 0]],
   },
   {
     code: 'RESERVATION_AGENT', title: 'Reservation Agent', department: 'front_office', kkniLevel: 3,
     description: 'Menerima dan mengelola pemesanan kamar melalui telepon, email, dan sistem reservasi.',
     nextPath: 'Reservation Supervisor → Revenue Analyst',
-    competencies: [['FO_RESV', 1, 0.75], ['GEN_DIGITAL', 0.7, 0], ['SOFT_ENGLISH', 0.7, 0.65], ['FO_PHONE', 0.6, 0], ['SOFT_COMM', 0.5, 0], ['GEN_NUMERACY', 0.4, 0]],
+    abilities: [['FO_RESV', 1, 0.75], ['GEN_DIGITAL', 0.7, 0], ['SOFT_ENGLISH', 0.7, 0.65], ['FO_PHONE', 0.6, 0], ['SOFT_COMM', 0.5, 0], ['GEN_NUMERACY', 0.4, 0]],
   },
   {
     code: 'TELEPHONE_OPERATOR', title: 'Telephone Operator', department: 'front_office', kkniLevel: 2,
     description: 'Menangani panggilan masuk, wake-up call, dan pesan untuk tamu.',
     nextPath: 'Guest Service Agent → Front Office Supervisor',
-    competencies: [['FO_PHONE', 1, 0.7], ['SOFT_COMM', 0.8, 0], ['SOFT_ENGLISH', 0.7, 0.65], ['FO_INFO', 0.5, 0]],
+    abilities: [['FO_PHONE', 1, 0.7], ['SOFT_COMM', 0.8, 0], ['SOFT_ENGLISH', 0.7, 0.65], ['FO_INFO', 0.5, 0]],
   },
   {
     code: 'CONCIERGE', title: 'Concierge', department: 'front_office', kkniLevel: 3,
     description: 'Membantu kebutuhan khusus tamu: informasi wisata, pemesanan transportasi, dan restoran.',
     nextPath: 'Head Concierge → Guest Relations Manager',
-    competencies: [['FO_INFO', 1, 0.75], ['SOFT_ENGLISH', 0.9, 0.75], ['SOFT_SERVICE', 0.8, 0], ['SOFT_COMM', 0.7, 0]],
+    abilities: [['FO_INFO', 1, 0.75], ['SOFT_ENGLISH', 0.9, 0.75], ['SOFT_SERVICE', 0.8, 0], ['SOFT_COMM', 0.7, 0]],
   },
   // Housekeeping
   {
     code: 'ROOM_ATTENDANT', title: 'Room Attendant', department: 'housekeeping', kkniLevel: 2,
     description: 'Membersihkan dan menyiapkan kamar tamu sesuai standar hotel.',
     nextPath: 'Senior Room Attendant → Floor Supervisor',
-    competencies: [['HK_ROOM', 1, 0.7], ['GEN_CHSE', 0.7, 0], ['HK_GUEST', 0.6, 0], ['GEN_FITNESS', 0.6, 0], ['SOFT_SERVICE', 0.4, 0]],
+    abilities: [['HK_ROOM', 1, 0.7], ['GEN_CHSE', 0.7, 0], ['HK_GUEST', 0.6, 0], ['GEN_FITNESS', 0.6, 0], ['SOFT_SERVICE', 0.4, 0]],
   },
   {
     code: 'PUBLIC_AREA_ATTENDANT', title: 'Public Area Attendant', department: 'housekeeping', kkniLevel: 2,
     description: 'Menjaga kebersihan lobi, koridor, toilet umum, dan area publik lainnya.',
     nextPath: 'Public Area Supervisor',
-    competencies: [['HK_PUBLIC', 1, 0.7], ['GEN_CHSE', 0.8, 0], ['GEN_FITNESS', 0.6, 0]],
+    abilities: [['HK_PUBLIC', 1, 0.7], ['GEN_CHSE', 0.8, 0], ['GEN_FITNESS', 0.6, 0]],
   },
   {
     code: 'LAUNDRY_ATTENDANT', title: 'Laundry Attendant', department: 'housekeeping', kkniLevel: 2,
     description: 'Mencuci, menyetrika, dan merawat linen, seragam, serta pakaian tamu.',
     nextPath: 'Laundry Supervisor',
-    competencies: [['HK_LAUNDRY', 1, 0.7], ['HK_LINEN', 0.6, 0], ['GEN_CHSE', 0.5, 0]],
+    abilities: [['HK_LAUNDRY', 1, 0.7], ['HK_LINEN', 0.6, 0], ['GEN_CHSE', 0.5, 0]],
   },
   {
     code: 'LINEN_ATTENDANT', title: 'Linen & Uniform Attendant', department: 'housekeeping', kkniLevel: 2,
     description: 'Mengelola stok, distribusi, dan perbaikan linen serta seragam karyawan.',
     nextPath: 'Linen Supervisor',
-    competencies: [['HK_LINEN', 1, 0.7], ['HK_LAUNDRY', 0.5, 0], ['GEN_NUMERACY', 0.3, 0]],
+    abilities: [['HK_LINEN', 1, 0.7], ['HK_LAUNDRY', 0.5, 0], ['GEN_NUMERACY', 0.3, 0]],
   },
   {
     code: 'FLORIST', title: 'Florist', department: 'housekeeping', kkniLevel: 2,
     description: 'Merangkai bunga untuk kamar, lobi, dan acara hotel.',
     nextPath: 'Head Florist → Wirausaha dekorasi',
-    competencies: [['HK_FLORAL', 1, 0.7], ['SOFT_CREATIVITY', 0.9, 0.7]],
+    abilities: [['HK_FLORAL', 1, 0.7], ['SOFT_CREATIVITY', 0.9, 0.7]],
   },
   // F&B Service
   {
     code: 'WAITER', title: 'Waiter / Waitress', department: 'fnb_service', kkniLevel: 2,
     description: 'Melayani pesanan makanan dan minuman tamu di restoran.',
     nextPath: 'Captain → Restaurant Supervisor',
-    competencies: [['FBS_SERVICE', 1, 0.7], ['SOFT_SERVICE', 0.8, 0], ['SOFT_ENGLISH', 0.5, 0], ['SOFT_COMM', 0.5, 0], ['GEN_FITNESS', 0.4, 0]],
+    abilities: [['FBS_SERVICE', 1, 0.7], ['SOFT_SERVICE', 0.8, 0], ['SOFT_ENGLISH', 0.5, 0], ['SOFT_COMM', 0.5, 0], ['GEN_FITNESS', 0.4, 0]],
   },
   {
     code: 'ROOM_SERVICE_ATTENDANT', title: 'Room Service Attendant', department: 'fnb_service', kkniLevel: 2,
     description: 'Menerima pesanan dan mengantarkan makanan serta minuman ke kamar tamu.',
     nextPath: 'In-Room Dining Supervisor',
-    competencies: [['FBS_ROOMSVC', 1, 0.7], ['FBS_SERVICE', 0.6, 0], ['SOFT_SERVICE', 0.6, 0], ['FO_PHONE', 0.3, 0]],
+    abilities: [['FBS_ROOMSVC', 1, 0.7], ['FBS_SERVICE', 0.6, 0], ['SOFT_SERVICE', 0.6, 0], ['FO_PHONE', 0.3, 0]],
   },
   {
     code: 'BANQUET_ATTENDANT', title: 'Banquet Attendant', department: 'fnb_service', kkniLevel: 2,
     description: 'Menyiapkan ruang dan melayani tamu pada acara, rapat, dan pernikahan.',
     nextPath: 'Banquet Captain → Banquet Supervisor',
-    competencies: [['FBS_SERVICE', 0.9, 0.65], ['GEN_FITNESS', 0.7, 0], ['SOFT_SERVICE', 0.5, 0], ['SOFT_CREATIVITY', 0.4, 0]],
+    abilities: [['FBS_SERVICE', 0.9, 0.65], ['GEN_FITNESS', 0.7, 0], ['SOFT_SERVICE', 0.5, 0], ['SOFT_CREATIVITY', 0.4, 0]],
   },
   {
     code: 'BARTENDER', title: 'Bartender', department: 'fnb_service', kkniLevel: 3,
     description: 'Meracik dan menyajikan minuman di bar serta melayani tamu bar.',
     nextPath: 'Head Bartender → Bar Supervisor',
-    competencies: [['FBS_BEVERAGE', 1, 0.75], ['SOFT_ENGLISH', 0.6, 0], ['SOFT_SERVICE', 0.6, 0], ['FBS_STORE', 0.3, 0], ['GEN_NUMERACY', 0.3, 0]],
+    abilities: [['FBS_BEVERAGE', 1, 0.75], ['SOFT_ENGLISH', 0.6, 0], ['SOFT_SERVICE', 0.6, 0], ['FBS_STORE', 0.3, 0], ['GEN_NUMERACY', 0.3, 0]],
   },
   {
     code: 'BARISTA', title: 'Barista', department: 'fnb_service', kkniLevel: 2,
     description: 'Menyiapkan dan menyajikan kopi serta minuman non-alkohol.',
     nextPath: 'Head Barista → Wirausaha kedai kopi',
-    competencies: [['FBS_BEVERAGE', 1, 0.7], ['SOFT_SERVICE', 0.6, 0], ['SOFT_CREATIVITY', 0.4, 0]],
+    abilities: [['FBS_BEVERAGE', 1, 0.7], ['SOFT_SERVICE', 0.6, 0], ['SOFT_CREATIVITY', 0.4, 0]],
   },
   // F&B Production
   {
     code: 'COOK_HELPER', title: 'Cook Helper', department: 'fnb_production', kkniLevel: 2,
     description: 'Membantu persiapan bahan, kebersihan dapur, dan pengolahan makanan dasar.',
     nextPath: 'Commis → Demi Chef',
-    competencies: [['FP_FOOD', 1, 0.65], ['GEN_CHSE', 0.8, 0.7], ['FBS_STORE', 0.5, 0], ['GEN_FITNESS', 0.4, 0]],
+    abilities: [['FP_FOOD', 1, 0.65], ['GEN_CHSE', 0.8, 0.7], ['FBS_STORE', 0.5, 0], ['GEN_FITNESS', 0.4, 0]],
   },
   {
     code: 'COMMIS', title: 'Commis', department: 'fnb_production', kkniLevel: 3,
     description: 'Mengolah makanan di satu section dapur di bawah arahan chef.',
     nextPath: 'Demi Chef → Chef de Partie',
-    competencies: [['FP_FOOD', 1, 0.75], ['GEN_CHSE', 0.7, 0.7], ['FBS_STORE', 0.4, 0], ['SOFT_CREATIVITY', 0.3, 0]],
+    abilities: [['FP_FOOD', 1, 0.75], ['GEN_CHSE', 0.7, 0.7], ['FBS_STORE', 0.4, 0], ['SOFT_CREATIVITY', 0.3, 0]],
   },
   // Lainnya
   {
     code: 'SALES_MARKETING_STAFF', title: 'Sales & Marketing Staff', department: 'general', kkniLevel: 3,
     description: 'Memasarkan kamar, paket, dan fasilitas hotel kepada perusahaan dan tamu.',
     nextPath: 'Sales Executive → Sales Manager',
-    competencies: [['SOFT_COMM', 1, 0.75], ['SOFT_ENGLISH', 0.8, 0.7], ['GEN_BUSINESS', 0.7, 0], ['GEN_DIGITAL', 0.5, 0], ['GEN_ENTREPRENEUR', 0.5, 0]],
+    abilities: [['SOFT_COMM', 1, 0.75], ['SOFT_ENGLISH', 0.8, 0.7], ['GEN_BUSINESS', 0.7, 0], ['GEN_DIGITAL', 0.5, 0], ['GEN_ENTREPRENEUR', 0.5, 0]],
   },
   {
     code: 'CRUISE_SHIP_STAFF', title: 'Kru Kapal Pesiar (Hotel Division)', department: 'general', kkniLevel: 3,
     description: 'Bekerja di divisi hotel kapal pesiar: kabin, restoran, atau layanan tamu.',
     nextPath: 'Senior Steward → Supervisor divisi hotel',
-    competencies: [['SOFT_ENGLISH', 1, 0.8], ['SOFT_SERVICE', 0.8, 0], ['FBS_SERVICE', 0.5, 0], ['HK_ROOM', 0.5, 0], ['GEN_FITNESS', 0.5, 0]],
+    abilities: [['SOFT_ENGLISH', 1, 0.8], ['SOFT_SERVICE', 0.8, 0], ['FBS_SERVICE', 0.5, 0], ['HK_ROOM', 0.5, 0], ['GEN_FITNESS', 0.5, 0]],
   },
   {
     code: 'WIRAUSAHA', title: 'Wirausaha Perhotelan', department: 'general', kkniLevel: null,
     description: 'Membangun usaha sendiri: homestay, katering, atau jasa penyelenggaraan acara.',
     nextPath: 'Pemilik usaha → pengembangan jaringan usaha',
-    competencies: [['GEN_ENTREPRENEUR', 1, 0.7], ['GEN_BUSINESS', 0.7, 0], ['GEN_NUMERACY', 0.5, 0], ['SOFT_SERVICE', 0.5, 0], ['SOFT_CREATIVITY', 0.4, 0]],
+    abilities: [['GEN_ENTREPRENEUR', 1, 0.7], ['GEN_BUSINESS', 0.7, 0], ['GEN_NUMERACY', 0.5, 0], ['SOFT_SERVICE', 0.5, 0], ['SOFT_CREATIVITY', 0.4, 0]],
   },
 ];

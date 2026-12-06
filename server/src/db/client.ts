@@ -1,6 +1,6 @@
 // DATABASE_URL set → real Postgres. Unset → embedded PGlite stored in server/.data (Node only, no install).
 // PGlite is single-process: stop the server before running db:* scripts against it.
-import * as schema from '@pramu/shared/schema';
+import * as schema from '@panca-talent/shared/schema';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator';

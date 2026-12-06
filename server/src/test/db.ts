@@ -1,6 +1,6 @@
 // In-memory Postgres (PGlite) with real migrations applied, for tests.
 import { PGlite } from '@electric-sql/pglite';
-import * as schema from '@pramu/shared/schema';
+import * as schema from '@panca-talent/shared/schema';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { fileURLToPath } from 'node:url';

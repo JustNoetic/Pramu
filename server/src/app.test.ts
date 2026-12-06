@@ -1,7 +1,7 @@
-import { subjects, users } from '@pramu/shared/schema';
+import { subjects, users } from '@panca-talent/shared/schema';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { adminClient, client as makeClient, setup, type TestDb } from './test/http';
+import { adminClient, client as makeClient, createUser, loginAs, PASSWORD, setup, studentClient, type TestDb } from './test/http';
 
 let app: Awaited<ReturnType<typeof setup>>['app'];
 let db: TestDb;
@@ -13,29 +13,29 @@ beforeAll(async () => {
   subjectId = new Map((await db.select().from(subjects)).map((s) => [s.code, s.id]));
 });
 
-const creds = { email: 'Siti@Example.com', password: 'rahasia123' };
-
 describe('auth', () => {
-  it('register → session → logout', async () => {
-    const api = client();
-    const reg = await api('POST', '/auth/register', creds);
-    expect(reg.status).toBe(201);
-    expect(reg.body).toMatchObject({ email: 'siti@example.com', role: 'student' });
-    expect(reg.body.passwordHash).toBeUndefined();
+  it('logs in staff by email (any case) and students by NIS', async () => {
+    await createUser(db, { role: 'teacher', email: 'siti@example.com', name: 'Siti' });
+    await createUser(db, { role: 'student', nis: '12345', name: 'Budi' });
 
-    expect((await api('GET', '/auth/me')).body.email).toBe('siti@example.com');
-    expect((await api('POST', '/auth/logout')).status).toBe(204);
-    expect((await api('GET', '/auth/me')).status).toBe(401);
+    const staff = client();
+    const res = await staff('POST', '/auth/login', { login: ' Siti@Example.com ', password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ role: 'teacher', name: 'Siti', email: 'siti@example.com', nis: null });
+    expect(res.body.passwordHash).toBeUndefined();
+    expect((await staff('GET', '/auth/me')).body.name).toBe('Siti');
+    expect((await staff('POST', '/auth/logout')).status).toBe(204);
+    expect((await staff('GET', '/auth/me')).status).toBe(401);
+
+    expect((await client()('POST', '/auth/login', { login: '12345', password: PASSWORD })).body).toMatchObject({ role: 'student', nis: '12345' });
   });
 
-  it('rejects duplicate email, bad password, invalid input', async () => {
+  it('rejects wrong credentials and has no self-registration', async () => {
     const api = client();
-    expect((await api('POST', '/auth/register', creds)).status).toBe(409);
-    expect((await api('POST', '/auth/login', { ...creds, password: 'salah12345' })).status).toBe(401);
-    expect((await api('POST', '/auth/login', { email: 'tidakada@example.com', password: 'rahasia123' })).status).toBe(401);
-    const bad = await api('POST', '/auth/register', { email: 'bukan-email', password: '123' });
-    expect(bad.status).toBe(400);
-    expect(bad.body.issues.length).toBe(2);
+    expect((await api('POST', '/auth/login', { login: 'siti@example.com', password: 'salah12345' })).status).toBe(401);
+    expect((await api('POST', '/auth/login', { login: '99999', password: PASSWORD })).status).toBe(401);
+    expect((await api('POST', '/auth/login', { login: '', password: '' })).body.issues).toHaveLength(2);
+    expect((await api('POST', '/auth/register', { email: 'x@example.com', password: PASSWORD })).status).toBe(404);
   });
 
   it('protects /me and rejects tampered tokens', async () => {
@@ -45,13 +45,14 @@ describe('auth', () => {
   });
 
   it('ends the session of a deleted account', async () => {
-    const reg = await app.request('/api/auth/register', {
+    await createUser(db, { role: 'student', nis: 'HAPUS1' });
+    const login = await app.request('/api/auth/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'hapus@example.com', password: 'rahasia123' }),
+      body: JSON.stringify({ login: 'HAPUS1', password: PASSWORD }),
     });
-    const cookie = reg.headers.get('set-cookie')!.split(';')[0]!;
-    await db.delete(users).where(eq(users.email, 'hapus@example.com'));
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+    await db.delete(users).where(eq(users.nis, 'HAPUS1'));
 
     for (const path of ['/api/auth/me', '/api/me/grades']) {
       const res = await app.request(path, { headers: { cookie } });
@@ -63,27 +64,45 @@ describe('auth', () => {
   it('applies role changes to existing sessions', async () => {
     const api = await adminClient(app, db, 'turun@example.com');
     expect((await api('GET', '/admin/subjects')).status).toBe(200);
-    await db.update(users).set({ role: 'student' }).where(eq(users.email, 'turun@example.com'));
+    await db.update(users).set({ role: 'teacher' }).where(eq(users.email, 'turun@example.com'));
     expect((await api('GET', '/admin/subjects')).status).toBe(403);
-    expect((await api('GET', '/auth/me')).body.role).toBe('student');
+    expect((await api('GET', '/auth/me')).body.role).toBe('teacher');
   });
 
-  it('blocks admins from student routes', async () => {
+  it('keeps staff out of student routes', async () => {
     const api = await adminClient(app, db);
     expect((await api('GET', '/me/grades')).status).toBe(403);
   });
 });
 
+describe('password change', () => {
+  it('is required before anything else when the account was given a password', async () => {
+    await createUser(db, { role: 'student', nis: 'BARU1', mustChangePassword: true });
+    const api = await loginAs(app, 'BARU1');
+
+    expect((await api('GET', '/auth/me')).body.mustChangePassword).toBe(true);
+    const blocked = await api('GET', '/me/profile');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe('password_change_required');
+
+    expect((await api('POST', '/auth/password', { currentPassword: 'salah', newPassword: 'sandibaru1' })).status).toBe(400);
+    expect((await api('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: PASSWORD })).status).toBe(400);
+    expect((await api('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'pendek' })).status).toBe(400);
+
+    const changed = await api('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'sandibaru1' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.mustChangePassword).toBe(false);
+    expect((await api('GET', '/me/profile')).status).toBe(200);
+    await loginAs(app, 'BARU1', 'sandibaru1');
+  });
+});
+
 describe('student flow', () => {
   it('profile → grades → recommendation', async () => {
-    const api = client();
-    await api('POST', '/auth/login', creds);
+    const api = await studentClient(app, db, '2024001');
 
-    expect((await api('GET', '/me/profile')).body).toBeNull();
-    const prof = await api('PUT', '/me/profile', { fullName: '  Siti Aminah ', graduationYear: 2026, gender: 'P' });
-    expect(prof.status).toBe(200);
-    expect(prof.body.fullName).toBe('Siti Aminah');
-    expect((await api('PUT', '/me/profile', { fullName: 'Siti', graduationYear: 2026, schoolId: 999 })).status).toBe(400);
+    expect((await api('GET', '/me/profile')).body).toMatchObject({ nis: '2024001', className: null });
+    expect((await api('PUT', '/me/profile', { name: 'Ganti' })).status).toBe(404); // read-only
 
     expect((await api('POST', '/me/recommendations')).status).toBe(400); // no grades yet
 
@@ -122,8 +141,7 @@ describe('student flow', () => {
     expect((await api('GET', `/me/recommendations/${rec.body.id}`)).body.items).toHaveLength(20);
 
     // Other students can't read it
-    const other = client();
-    await other('POST', '/auth/register', { email: 'budi@example.com', password: 'rahasia123' });
+    const other = await studentClient(app, db, '2024002');
     expect((await other('GET', `/me/recommendations/${rec.body.id}`)).status).toBe(404);
   });
 });

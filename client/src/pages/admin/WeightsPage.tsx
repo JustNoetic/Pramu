@@ -1,18 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Career, CareerWeight, Competency, Subject, SubjectWeight } from '@pramu/shared';
+import type { Ability, Career, CareerWeight, Subject, SubjectWeight } from '@panca-talent/shared';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import { useAdminList } from '../../api/hooks';
+import { useList } from '../../api/hooks';
 import { ErrorBox, Field, Loading, PageHeader } from '../../components/ui';
 
 type Mode = 'subjects' | 'careers';
-type Weight = { competencyId: number; weight: number; minLevel?: number };
+type Weight = { abilityId: number; weight: number; minLevel?: number };
 
 export function WeightsPage() {
   const [mode, setMode] = useState<Mode>('subjects');
-  const subjects = useAdminList<Subject>('subjects');
-  const careers = useAdminList<Career>('careers');
-  const competencies = useAdminList<Competency>('competencies');
+  const subjects = useList<Subject>('/admin/subjects');
+  const careers = useList<Career>('/admin/careers');
+  const abilities = useList<Ability>('/admin/abilities');
   const [ownerId, setOwnerId] = useState<Record<Mode, string>>({ subjects: '', careers: '' });
 
   const owners = mode === 'subjects'
@@ -23,13 +23,13 @@ export function WeightsPage() {
   return (
     <>
       <PageHeader title="Bobot">
-        Mapel → kompetensi: seberapa besar nilai mapel membentuk kompetensi. Karier → kompetensi: seberapa penting kompetensi untuk jabatan,
+        Mapel → kemampuan: seberapa besar nilai mapel membentuk kemampuan. Karier → kemampuan: seberapa penting kemampuan untuk jabatan,
         dan nilai minimumnya (0–1). Perubahan berlaku untuk perhitungan berikutnya; hasil lama tidak berubah.
       </PageHeader>
 
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={mode === 'subjects'} className={mode === 'subjects' ? 'active' : ''} onClick={() => setMode('subjects')}>Mapel → Kompetensi</button>
-        <button role="tab" aria-selected={mode === 'careers'} className={mode === 'careers' ? 'active' : ''} onClick={() => setMode('careers')}>Karier → Kompetensi</button>
+        <button role="tab" aria-selected={mode === 'subjects'} className={mode === 'subjects' ? 'active' : ''} onClick={() => setMode('subjects')}>Mapel → Kemampuan</button>
+        <button role="tab" aria-selected={mode === 'careers'} className={mode === 'careers' ? 'active' : ''} onClick={() => setMode('careers')}>Karier → Kemampuan</button>
       </div>
 
       <div className="card stack">
@@ -39,35 +39,35 @@ export function WeightsPage() {
             {owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </Field>
-        {selected && competencies.data && (
-          <WeightTable key={`${mode}-${selected}`} mode={mode} ownerId={Number(selected)} competencies={competencies.data} />
+        {selected && abilities.data && (
+          <WeightTable key={`${mode}-${selected}`} mode={mode} ownerId={Number(selected)} abilities={abilities.data} />
         )}
       </div>
     </>
   );
 }
 
-function WeightTable({ mode, ownerId, competencies }: { mode: Mode; ownerId: number; competencies: Competency[] }) {
+function WeightTable({ mode, ownerId, abilities }: { mode: Mode; ownerId: number; abilities: Ability[] }) {
   const qc = useQueryClient();
   const filter = mode === 'subjects' ? 'subjectId' : 'careerId';
-  const queryPath = `weights/${mode}?${filter}=${ownerId}`;
-  const list = useAdminList<SubjectWeight | CareerWeight>(queryPath);
-  const name = new Map(competencies.map((k) => [k.id, k.name]));
+  const queryPath = `/admin/weights/${mode}?${filter}=${ownerId}`;
+  const list = useList<SubjectWeight | CareerWeight>(queryPath);
+  const name = new Map(abilities.map((k) => [k.id, k.name]));
   const [adding, setAdding] = useState('');
 
   const put = useMutation({
-    mutationFn: ({ competencyId, ...body }: Weight) => api(`/admin/weights/${mode}/${ownerId}/${competencyId}`, { method: 'PUT', body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', queryPath] }),
+    mutationFn: ({ abilityId, ...body }: Weight) => api(`/admin/weights/${mode}/${ownerId}/${abilityId}`, { method: 'PUT', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['list', queryPath] }),
   });
   const del = useMutation({
-    mutationFn: (competencyId: number) => api(`/admin/weights/${mode}/${ownerId}/${competencyId}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', queryPath] }),
+    mutationFn: (abilityId: number) => api(`/admin/weights/${mode}/${ownerId}/${abilityId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['list', queryPath] }),
   });
 
   if (list.isPending) return <Loading />;
   if (list.error) return <ErrorBox error={list.error} />;
-  const used = new Set(list.data.map((w) => w.competencyId));
-  const available = competencies.filter((k) => !used.has(k.id));
+  const used = new Set(list.data.map((w) => w.abilityId));
+  const available = abilities.filter((k) => !used.has(k.id));
 
   return (
     <>
@@ -76,7 +76,7 @@ function WeightTable({ mode, ownerId, competencies }: { mode: Mode; ownerId: num
         <table className="data">
           <thead>
             <tr>
-              <th>Kompetensi</th>
+              <th>Kemampuan</th>
               <th className="num">Bobot</th>
               {mode === 'careers' && <th className="num">Minimum</th>}
               <th className="actions" aria-label="Aksi" />
@@ -84,8 +84,8 @@ function WeightTable({ mode, ownerId, competencies }: { mode: Mode; ownerId: num
           </thead>
           <tbody>
             {list.data.map((w) => (
-              <WeightRow key={w.competencyId} mode={mode} weight={w} name={name.get(w.competencyId) ?? `#${w.competencyId}`}
-                busy={put.isPending || del.isPending} onSave={(v) => put.mutate(v)} onDelete={() => del.mutate(w.competencyId)} />
+              <WeightRow key={w.abilityId} mode={mode} weight={w} name={name.get(w.abilityId) ?? `#${w.abilityId}`}
+                busy={put.isPending || del.isPending} onSave={(v) => put.mutate(v)} onDelete={() => del.mutate(w.abilityId)} />
             ))}
             {!list.data.length && <tr><td colSpan={4} className="muted">Belum ada bobot.</td></tr>}
           </tbody>
@@ -93,12 +93,12 @@ function WeightTable({ mode, ownerId, competencies }: { mode: Mode; ownerId: num
       </div>
       {available.length > 0 && (
         <div className="row">
-          <select value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Kompetensi baru">
-            <option value="">Tambah kompetensi…</option>
+          <select value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Kemampuan baru">
+            <option value="">Tambah kemampuan…</option>
             {available.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
           <button className="btn" disabled={!adding || put.isPending}
-            onClick={() => put.mutate({ competencyId: Number(adding), weight: 0.5, ...(mode === 'careers' && { minLevel: 0 }) }, { onSuccess: () => setAdding('') })}>
+            onClick={() => put.mutate({ abilityId: Number(adding), weight: 0.5, ...(mode === 'careers' && { minLevel: 0 }) }, { onSuccess: () => setAdding('') })}>
             Tambah
           </button>
         </div>
@@ -130,7 +130,7 @@ function WeightRow({ mode, weight, name, busy, onSave, onDelete }: {
       )}
       <td className="actions">
         <button className="btn btn-small btn-primary" disabled={!dirty || !valid(w) || !valid(min) || busy}
-          onClick={() => onSave({ competencyId: weight.competencyId, weight: Number(w), ...(mode === 'careers' && { minLevel: Number(min) }) })}>
+          onClick={() => onSave({ abilityId: weight.abilityId, weight: Number(w), ...(mode === 'careers' && { minLevel: Number(min) }) })}>
           Simpan
         </button>
         <button className="btn btn-small btn-danger" disabled={busy} onClick={() => window.confirm(`Hapus bobot "${name}"?`) && onDelete()}>Hapus</button>

@@ -1,15 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Role } from '@pramu/shared';
+import type { Role } from '@panca-talent/shared';
 import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { useMe } from '../api/hooks';
-import { homeFor } from '../lib/labels';
+import { homeFor, roleLabel } from '../lib/labels';
 import { Loading } from './ui';
 
 const nav: Record<Role, [string, string][]> = {
   student: [['/profil', 'Profil'], ['/nilai', 'Nilai Rapor'], ['/hasil', 'Hasil']],
-  admin: [['/admin/mapel', 'Mapel'], ['/admin/kompetensi', 'Kompetensi'], ['/admin/karier', 'Karier'], ['/admin/sekolah', 'Sekolah'], ['/admin/bobot', 'Bobot']],
+  teacher: [['/guru/siswa', 'Siswa']],
+  admin: [
+    ['/admin/guru', 'Guru'], ['/guru/siswa', 'Siswa'], ['/admin/mapel', 'Mapel'], ['/admin/kemampuan', 'Kemampuan'],
+    ['/admin/karier', 'Karier'], ['/admin/bobot', 'Bobot'],
+  ],
 };
 
 export function Layout() {
@@ -33,8 +37,8 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="Pramu, beranda"><Brand /></Link>
-          {user && (
+          <Link to="/" className="brand" aria-label="PANCA TALENT, beranda"><Brand /></Link>
+          {user && !user.mustChangePassword && (
             <nav className="nav">
               {nav[user.role].map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
             </nav>
@@ -42,7 +46,7 @@ export function Layout() {
           <div className="topbar-user">
             {user ? (
               <>
-                <span className="muted email">{user.email}</span>
+                <NavLink to="/ganti-sandi" className="muted email" title="Ganti kata sandi">{user.name} · {roleLabel[user.role]}</NavLink>
                 <button className="btn btn-ghost" onClick={() => logout.mutate()} disabled={logout.isPending}>Keluar</button>
               </>
             ) : (
@@ -56,8 +60,8 @@ export function Layout() {
       </main>
       <footer className="footer">
         <div className="footer-inner">
-          <span className="brand"><span className="brand-word">Pramu</span></span>
-          <span>Pemetaan karier perhotelan untuk lulusan SMK Perhotelan</span>
+          <span className="brand"><span className="brand-word">Panca Talent</span></span>
+          <span>Asesmen &amp; pengembangan talenta siswa Perhotelan · SMK Negeri 1 Cisarua</span>
         </div>
       </footer>
     </div>
@@ -67,15 +71,16 @@ export function Layout() {
 const Brand = () => (
   <>
     <span className="brand-mark" aria-hidden="true">P</span>
-    <span className="brand-word">Pramu</span>
+    <span className="brand-word">Panca Talent</span>
   </>
 );
 
-export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+export function RequireRole({ role, children }: { role: Role | Role[]; children: ReactNode }) {
   const { data: user, isPending } = useMe();
   const location = useLocation();
   if (isPending) return <Loading />;
   if (!user) return <Navigate to="/masuk" replace state={{ from: location.pathname }} />;
-  if (user.role !== role) return <Navigate to={homeFor(user)} replace />;
+  if (user.mustChangePassword) return <Navigate to="/ganti-sandi" replace />;
+  if (!([] as Role[]).concat(role).includes(user.role)) return <Navigate to={homeFor(user)} replace />;
   return children;
 }

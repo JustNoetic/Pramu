@@ -1,32 +1,42 @@
 // API response types shared by client and server.
 import type {
-  careerCompetencies,
+  abilities,
+  careerAbilities,
   careers,
-  competencies,
   Department,
+  Gender,
   recommendations,
   Role,
-  schools,
-  studentProfiles,
-  subjectCompetencies,
+  subjectAbilities,
   subjects,
 } from './schema';
 
-export type User = { id: number; email: string; role: Role };
-export type School = typeof schools.$inferSelect;
+/** The logged-in account (GET /auth/me). */
+export type User = { id: number; role: Role; name: string; email: string | null; nis: string | null; mustChangePassword: boolean };
 export type Subject = typeof subjects.$inferSelect;
-export type Competency = typeof competencies.$inferSelect;
+export type Ability = typeof abilities.$inferSelect;
 export type Career = typeof careers.$inferSelect;
-export type Profile = typeof studentProfiles.$inferSelect;
-export type SubjectWeight = typeof subjectCompetencies.$inferSelect;
-export type CareerWeight = typeof careerCompetencies.$inferSelect;
+export type SubjectWeight = typeof subjectAbilities.$inferSelect;
+export type CareerWeight = typeof careerAbilities.$inferSelect;
+
+/** Student account + profile, as staff and the student see it. */
+export type Student = {
+  id: number;
+  name: string;
+  nis: string;
+  className: string | null;
+  graduationYear: number | null;
+  gender: Gender | null;
+  mustChangePassword: boolean;
+};
+export type Teacher = { id: number; name: string; email: string; mustChangePassword: boolean };
 export type Grade = { subjectId: number; semester: number; score: number };
 
 /** Dates arrive as ISO strings over JSON. */
 export type Recommendation = Omit<typeof recommendations.$inferSelect, 'createdAt'> & { createdAt: string };
 
 export type BreakdownItem = {
-  competencyId: number;
+  abilityId: number;
   code: string;
   name: string;
   level: number | null; // null = tidak ada nilai mapel pendukung
@@ -44,4 +54,4 @@ export type RecommendationItem = {
 
 export type RecommendationDetail = Recommendation & { items: RecommendationItem[] };
 
-export type ApiError = { error: string; issues?: { path?: string; message: string }[] };
+export type ApiError = { error: string; code?: 'password_change_required'; issues?: { path?: string; message: string }[] };

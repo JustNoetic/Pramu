@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Grade, RecommendationDetail, Subject, SubjectGroup } from '@pramu/shared';
+import type { Grade, RecommendationDetail, Subject, SubjectGroup } from '@panca-talent/shared';
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client';

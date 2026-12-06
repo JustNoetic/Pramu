@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as seedData from '../db/seed-data';
-import { competencyProfile, type GradeEntry, matchCareers, type MatchInput, subjectGrades } from './index';
+import { abilityProfile, type GradeEntry, matchCareers, type MatchInput, subjectGrades } from './index';
 
 describe('subjectGrades', () => {
   it('averages semesters and scales to 0–1', () => {
@@ -17,12 +17,12 @@ describe('subjectGrades', () => {
   });
 });
 
-describe('competencyProfile', () => {
+describe('abilityProfile', () => {
   it('is the weighted mean of graded subjects only', () => {
-    const p = competencyProfile(new Map([[1, 0.9], [2, 0.6]]), [
-      { subjectId: 1, competencyId: 10, weight: 1 },
-      { subjectId: 2, competencyId: 10, weight: 0.5 },
-      { subjectId: 3, competencyId: 10, weight: 1 }, // ungraded: ignored
+    const p = abilityProfile(new Map([[1, 0.9], [2, 0.6]]), [
+      { subjectId: 1, abilityId: 10, weight: 1 },
+      { subjectId: 2, abilityId: 10, weight: 0.5 },
+      { subjectId: 3, abilityId: 10, weight: 1 }, // ungraded: ignored
     ]);
     expect(p.get(10)).toBeCloseTo((0.9 + 0.5 * 0.6) / 1.5);
   });
@@ -31,18 +31,18 @@ describe('competencyProfile', () => {
 describe('matchCareers', () => {
   const base: Omit<MatchInput, 'grades'> = {
     subjects: [],
-    subjectCompetencies: [
-      { subjectId: 1, competencyId: 10, weight: 1 },
-      { subjectId: 2, competencyId: 20, weight: 1 },
+    subjectAbilities: [
+      { subjectId: 1, abilityId: 10, weight: 1 },
+      { subjectId: 2, abilityId: 20, weight: 1 },
     ],
-    careerCompetencies: [
-      { careerId: 100, competencyId: 10, weight: 1, minLevel: 0.7 },
-      { careerId: 100, competencyId: 20, weight: 1, minLevel: 0 },
-      { careerId: 200, competencyId: 20, weight: 1, minLevel: 0.9 },
+    careerAbilities: [
+      { careerId: 100, abilityId: 10, weight: 1, minLevel: 0.7 },
+      { careerId: 100, abilityId: 20, weight: 1, minLevel: 0 },
+      { careerId: 200, abilityId: 20, weight: 1, minLevel: 0.9 },
     ],
   };
 
-  it('computes fit, applies penalty per competency below min, sorts by score', () => {
+  it('computes fit, applies penalty per ability below min, sorts by score', () => {
     const [first, second] = matchCareers({
       ...base,
       grades: [{ subjectId: 1, semester: 1, score: 60 }, { subjectId: 2, semester: 1, score: 80 }],
@@ -53,9 +53,9 @@ describe('matchCareers', () => {
     expect(second).toMatchObject({ careerId: 100, fit: 0.7, score: 0.56, belowMinCount: 1 });
   });
 
-  it('treats missing competency as 0 and flags it', () => {
+  it('treats missing ability as 0 and flags it', () => {
     const [, c100] = matchCareers({ ...base, grades: [{ subjectId: 2, semester: 1, score: 100 }] });
-    expect(c100?.breakdown.find((b) => b.competencyId === 10)).toMatchObject({ level: null, belowMin: true });
+    expect(c100?.breakdown.find((b) => b.abilityId === 10)).toMatchObject({ level: null, belowMin: true });
     expect(c100?.score).toBeCloseTo(0.5 * 0.8);
   });
 });
@@ -64,13 +64,13 @@ describe('matchCareers', () => {
 describe('seed weights', () => {
   const ids = <T extends { code: string }>(rows: T[]) => new Map(rows.map((r, i) => [r.code, i + 1]));
   const subj = ids(seedData.subjects);
-  const comp = ids(seedData.competencies);
+  const comp = ids(seedData.abilities);
   const career = ids(seedData.careers);
   const input: Omit<MatchInput, 'grades'> = {
     subjects: seedData.subjects.map((s) => ({ id: subj.get(s.code)!, parentId: s.parent ? subj.get(s.parent)! : null })),
-    subjectCompetencies: seedData.subjectCompetencies.map(([s, k, weight]) => ({ subjectId: subj.get(s)!, competencyId: comp.get(k)!, weight })),
-    careerCompetencies: seedData.careers.flatMap((c) =>
-      c.competencies.map(([k, weight, minLevel]) => ({ careerId: career.get(c.code)!, competencyId: comp.get(k)!, weight, minLevel })),
+    subjectAbilities: seedData.subjectAbilities.map(([s, k, weight]) => ({ subjectId: subj.get(s)!, abilityId: comp.get(k)!, weight })),
+    careerAbilities: seedData.careers.flatMap((c) =>
+      c.abilities.map(([k, weight, minLevel]) => ({ careerId: career.get(c.code)!, abilityId: comp.get(k)!, weight, minLevel })),
     ),
   };
   const departmentOf = (careerId: number) => seedData.careers[careerId - 1]!.department;
@@ -78,7 +78,7 @@ describe('seed weights', () => {
     seedData.subjects.map((s) => ({ subjectId: subj.get(s.code)!, semester: 1, score: scores[s.code] ?? fallback }));
 
   it('every seed code resolves', () => {
-    for (const w of [...input.subjectCompetencies, ...input.careerCompetencies]) expect(w.competencyId).toBeDefined();
+    for (const w of [...input.subjectAbilities, ...input.careerAbilities]) expect(w.abilityId).toBeDefined();
   });
 
   it.each([

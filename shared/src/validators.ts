@@ -2,21 +2,40 @@
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import id from 'zod/v4/locales/id.js';
-import { careerCompetencies, careers, competencies, grades, schools, studentProfiles, subjectCompetencies, subjects } from './schema';
+import { abilities, careerAbilities, careers, grades, studentProfiles, subjectAbilities, subjects } from './schema';
 
 z.config(id()); // default Zod messages in Bahasa Indonesia (client & server)
 
 const unit = (s: z.ZodNumber) => s.min(0).max(1);
 
-export const credentialsSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email('Email tidak valid')),
-  password: z.string().min(8, 'Kata sandi minimal 8 karakter').max(72, 'Kata sandi maksimal 72 karakter'), // batas bcrypt
+const password = z.string().min(8, 'Kata sandi minimal 8 karakter').max(72, 'Kata sandi maksimal 72 karakter'); // batas bcrypt
+const email = z.string().trim().toLowerCase().pipe(z.email('Email tidak valid'));
+const name = z.string().trim().min(1, 'Nama wajib diisi').max(120);
+const nis = z.string().trim().regex(/^[0-9A-Za-z.\-/]{3,20}$/, 'NIS 3–20 karakter (angka/huruf)');
+
+/** `login` is an email (staff) or a NIS (student). */
+export const loginSchema = z.object({
+  login: z.string().trim().min(1, 'Email atau NIS wajib diisi'),
+  password: z.string().min(1, 'Kata sandi wajib diisi'),
 });
 
-export const profileSchema = createInsertSchema(studentProfiles, {
-  fullName: (s) => s.trim().min(1, 'Nama wajib diisi'),
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Kata sandi lama wajib diisi'),
+  newPassword: password,
+});
+
+export const resetPasswordSchema = z.object({ password });
+
+export const teacherSchema = z.object({ name, email, password });
+export const teacherUpdateSchema = teacherSchema.omit({ password: true }).partial();
+
+const profileFields = createInsertSchema(studentProfiles, {
+  className: (s) => s.trim().max(32),
   graduationYear: (s) => s.int().min(2000).max(2100),
 }).omit({ userId: true });
+
+export const studentSchema = z.object({ name, nis, password }).extend(profileFields.shape);
+export const studentUpdateSchema = studentSchema.omit({ password: true }).partial();
 
 export const gradeSchema = createInsertSchema(grades, {
   semester: (s) => s.int().min(1).max(6),
@@ -28,26 +47,22 @@ export const gradesBulkSchema = z.object({ grades: z.array(gradeSchema).max(500)
 // Admin
 const code = (s: z.ZodString) => s.regex(/^[A-Z0-9_]+$/, 'Kode hanya huruf besar, angka, dan _');
 
-export const schoolSchema = createInsertSchema(schools, {
-  npsn: (s) => s.regex(/^\d{8}$/, 'NPSN harus 8 digit'),
-  name: (s) => s.trim().min(1),
-  city: (s) => s.trim().min(1),
-}).omit({ id: true });
 export const subjectSchema = createInsertSchema(subjects, {
   code,
   name: (s) => s.trim().min(1),
   classFrom: (s) => s.int().min(10).max(12),
   classTo: (s) => s.int().min(10).max(12),
 }).omit({ id: true });
-export const competencySchema = createInsertSchema(competencies, { code, name: (s) => s.trim().min(1) }).omit({ id: true });
+export const abilitySchema = createInsertSchema(abilities, { code, name: (s) => s.trim().min(1) }).omit({ id: true });
 export const careerSchema = createInsertSchema(careers, {
   code,
   title: (s) => s.trim().min(1),
   kkniLevel: (s) => s.int().min(1).max(9),
 }).omit({ id: true });
-export const subjectWeightSchema = createInsertSchema(subjectCompetencies, { weight: unit });
-export const careerWeightSchema = createInsertSchema(careerCompetencies, { weight: unit, minLevel: unit });
+export const subjectWeightSchema = createInsertSchema(subjectAbilities, { weight: unit });
+export const careerWeightSchema = createInsertSchema(careerAbilities, { weight: unit, minLevel: unit });
 
-export type Credentials = z.infer<typeof credentialsSchema>;
-export type ProfileInput = z.infer<typeof profileSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type StudentInput = z.infer<typeof studentSchema>;
+export type TeacherInput = z.infer<typeof teacherSchema>;
 export type GradeInput = z.infer<typeof gradeSchema>;

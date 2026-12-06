@@ -2,7 +2,7 @@
 // Instances are short-lived and many may run at once, so this uses Neon's pooled URL; the pooler
 // shares server connections between clients, so prepared statements are off.
 import { getRequestListener } from '@hono/node-server';
-import * as schema from '@pramu/shared/schema';
+import * as schema from '@panca-talent/shared/schema';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createApp } from './app';

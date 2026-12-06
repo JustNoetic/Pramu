@@ -96,7 +96,8 @@ a:hover { color: var(--gold-strong); }
 .nav a.active { color: var(--text); font-weight: 600; }
 .nav a.active::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: -.15rem; height: 1px; background: var(--gold); }
 .topbar-user { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
-.email { font-size: .85rem; }
+.email { font-size: .85rem; text-decoration: none; }
+a.email:hover { color: var(--text); }
 @media (max-width: 640px) { .email { display: none; } }
 .container { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 2rem 16px 4rem; display: flex; flex-direction: column; gap: 1.1rem; }
 
@@ -112,6 +113,12 @@ a:hover { color: var(--gold-strong); }
 .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .85rem; }
 .narrow { max-width: 560px; }
+.search { margin-left: auto; width: auto; flex: 0 1 280px; }
+.facts { margin: 0; display: grid; gap: .1rem; }
+.facts > div { display: grid; grid-template-columns: 9rem 1fr; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+.facts > div:last-child { border-bottom: none; }
+.facts dt { color: var(--muted); font-size: .85rem; }
+.facts dd { margin: 0; }
 .section-title { margin-top: 1.25rem; }
 .footnote { max-width: 70ch; }
 .eyebrow { margin: 0; font-size: .72rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }

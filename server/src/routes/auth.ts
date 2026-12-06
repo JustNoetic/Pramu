@@ -1,35 +1,42 @@
-import { credentialsSchema } from '@pramu/shared';
-import { users } from '@pramu/shared/schema';
+import { changePasswordSchema, loginSchema } from '@panca-talent/shared';
+import { users } from '@panca-talent/shared/schema';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
-import { checkPassword, endSession, hashPassword, requireAuth, startSession } from '../lib/auth';
+import { checkPassword, endSession, hashPassword, requireAuth, sessionUser, startSession } from '../lib/auth';
 import { validate } from '../lib/validate';
 
-const publicUser = { id: users.id, email: users.email, role: users.role };
+const pending = requireAuth(undefined, { allowPasswordChange: true });
 
 export const auth = new Hono<AppEnv>()
-  .post('/register', validate('json', credentialsSchema), async (c) => {
-    const { email, password } = c.req.valid('json');
-    const [user] = await c.var.db.insert(users)
-      .values({ email, passwordHash: await hashPassword(password) }) // role default: student
-      .onConflictDoNothing({ target: users.email })
-      .returning(publicUser);
-    if (!user) return c.json({ error: 'Email sudah terdaftar' }, 409);
-    await startSession(c, user.id);
-    return c.json(user, 201);
-  })
-  .post('/login', validate('json', credentialsSchema), async (c) => {
-    const { email, password } = c.req.valid('json');
-    const [user] = await c.var.db.select().from(users).where(eq(users.email, email));
+  .post('/login', validate('json', loginSchema), async (c) => {
+    const { login, password } = c.req.valid('json');
+    // Emails contain "@", NIS never does.
+    const where = login.includes('@') ? eq(users.email, login.toLowerCase()) : eq(users.nis, login);
+    const [user] = await c.var.db.select({ ...sessionUser, passwordHash: users.passwordHash }).from(users).where(where);
     if (!user || !(await checkPassword(password, user.passwordHash))) {
-      return c.json({ error: 'Email atau kata sandi salah' }, 401);
+      return c.json({ error: 'Email/NIS atau kata sandi salah' }, 401);
     }
     await startSession(c, user.id);
-    return c.json({ id: user.id, email: user.email, role: user.role });
+    const { passwordHash: _, ...publicUser } = user;
+    return c.json(publicUser);
   })
   .post('/logout', (c) => {
     endSession(c);
     return c.body(null, 204);
   })
-  .get('/me', requireAuth(), (c) => c.json(c.var.user));
+  .get('/me', pending, (c) => c.json(c.var.user))
+  .post('/password', pending, validate('json', changePasswordSchema), async (c) => {
+    const { currentPassword, newPassword } = c.req.valid('json');
+    const { db, user } = c.var;
+    const [row] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id));
+    if (!row || !(await checkPassword(currentPassword, row.passwordHash))) {
+      return c.json({ error: 'Kata sandi lama salah' }, 400);
+    }
+    if (currentPassword === newPassword) return c.json({ error: 'Kata sandi baru harus berbeda dari yang lama' }, 400);
+    const [updated] = await db.update(users)
+      .set({ passwordHash: await hashPassword(newPassword), mustChangePassword: false })
+      .where(eq(users.id, user.id))
+      .returning(sessionUser);
+    return c.json(updated);
+  });

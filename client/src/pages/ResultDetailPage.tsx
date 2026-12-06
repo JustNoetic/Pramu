@@ -1,4 +1,4 @@
-import type { Career, RecommendationItem } from '@pramu/shared';
+import type { Career, RecommendationItem } from '@panca-talent/shared';
 import { Link, useParams } from 'react-router';
 import { useCareers, useRecommendation, useRecommendations } from '../api/hooks';
 import { ErrorBox, Loading, Meter, PageHeader } from '../components/ui';
@@ -35,7 +35,7 @@ export function ResultDetailPage() {
       </section>
 
       <p className="muted small footnote">
-        Skor = kecocokan kompetensimu (dari nilai mapel) dengan kebutuhan jabatan, dikurangi bila ada kompetensi di bawah syarat minimum.
+        Skor = kecocokan kemampuanmu (dari nilai mapel) dengan kebutuhan jabatan, dikurangi bila ada kemampuan di bawah syarat minimum.
         Versi algoritma: {rec.data.algoVersion}.
       </p>
     </>
@@ -53,7 +53,7 @@ function CareerCard({ item, info, featured }: { item: RecommendationItem; info?:
           <span className="career-meta">
             <span className={`chip dept-${item.career.department}`}>{departmentLabel[item.career.department]}</span>
             {item.career.kkniLevel && <span className="muted small">KKNI jenjang {item.career.kkniLevel}</span>}
-            {below > 0 && <span className="warn small">{below} kompetensi di bawah minimum</span>}
+            {below > 0 && <span className="warn small">{below} kemampuan di bawah minimum</span>}
           </span>
         </span>
         <span className="score">
@@ -72,11 +72,11 @@ function CareerCard({ item, info, featured }: { item: RecommendationItem; info?:
         <div className="table-scroll">
           <table className="breakdown">
             <thead>
-              <tr><th>Kompetensi</th><th>Nilaimu</th><th className="num">Min.</th><th className="num">Bobot</th></tr>
+              <tr><th>Kemampuan</th><th>Nilaimu</th><th className="num">Min.</th><th className="num">Bobot</th></tr>
             </thead>
             <tbody>
               {[...item.breakdown].sort((a, b) => b.weight - a.weight).map((b) => (
-                <tr key={b.competencyId} className={b.belowMin ? 'row-warn' : ''}>
+                <tr key={b.abilityId} className={b.belowMin ? 'row-warn' : ''}>
                   <td>{b.name}</td>
                   <td className="meter-cell">
                     {b.level === null ? <span className="muted small">Belum ada nilai pendukung</span> : (

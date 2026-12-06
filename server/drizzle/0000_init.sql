@@ -1,16 +1,25 @@
-CREATE TYPE "public"."competency_type" AS ENUM('hard', 'soft');--> statement-breakpoint
+CREATE TYPE "public"."ability_type" AS ENUM('hard', 'soft');--> statement-breakpoint
 CREATE TYPE "public"."department" AS ENUM('front_office', 'housekeeping', 'fnb_service', 'fnb_production', 'general');--> statement-breakpoint
 CREATE TYPE "public"."gender" AS ENUM('L', 'P');--> statement-breakpoint
-CREATE TYPE "public"."role" AS ENUM('student', 'admin');--> statement-breakpoint
+CREATE TYPE "public"."role" AS ENUM('student', 'teacher', 'admin');--> statement-breakpoint
 CREATE TYPE "public"."subject_group" AS ENUM('umum', 'kejuruan', 'konsentrasi', 'pilihan', 'mulok', 'pkl');--> statement-breakpoint
-CREATE TABLE "career_competencies" (
+CREATE TABLE "abilities" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"code" varchar(32) NOT NULL,
+	"name" text NOT NULL,
+	"type" "ability_type" NOT NULL,
+	"department" "department" NOT NULL,
+	CONSTRAINT "abilities_code_unique" UNIQUE("code")
+);
+--> statement-breakpoint
+CREATE TABLE "career_abilities" (
 	"career_id" integer NOT NULL,
-	"competency_id" integer NOT NULL,
+	"ability_id" integer NOT NULL,
 	"weight" real NOT NULL,
 	"min_level" real DEFAULT 0 NOT NULL,
-	CONSTRAINT "career_competencies_career_id_competency_id_pk" PRIMARY KEY("career_id","competency_id"),
-	CONSTRAINT "career_competencies_weight" CHECK ("career_competencies"."weight" between 0 and 1),
-	CONSTRAINT "career_competencies_min_level" CHECK ("career_competencies"."min_level" between 0 and 1)
+	CONSTRAINT "career_abilities_career_id_ability_id_pk" PRIMARY KEY("career_id","ability_id"),
+	CONSTRAINT "career_abilities_weight" CHECK ("career_abilities"."weight" between 0 and 1),
+	CONSTRAINT "career_abilities_min_level" CHECK ("career_abilities"."min_level" between 0 and 1)
 );
 --> statement-breakpoint
 CREATE TABLE "careers" (
@@ -22,15 +31,6 @@ CREATE TABLE "careers" (
 	"description" text NOT NULL,
 	"next_path" text NOT NULL,
 	CONSTRAINT "careers_code_unique" UNIQUE("code")
-);
---> statement-breakpoint
-CREATE TABLE "competencies" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"code" varchar(32) NOT NULL,
-	"name" text NOT NULL,
-	"type" "competency_type" NOT NULL,
-	"department" "department" NOT NULL,
-	CONSTRAINT "competencies_code_unique" UNIQUE("code")
 );
 --> statement-breakpoint
 CREATE TABLE "grades" (
@@ -60,28 +60,19 @@ CREATE TABLE "recommendations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "schools" (
-	"id" serial PRIMARY KEY NOT NULL,
-	"npsn" varchar(8) NOT NULL,
-	"name" text NOT NULL,
-	"city" text NOT NULL,
-	CONSTRAINT "schools_npsn_unique" UNIQUE("npsn")
-);
---> statement-breakpoint
 CREATE TABLE "student_profiles" (
 	"user_id" integer PRIMARY KEY NOT NULL,
-	"full_name" text NOT NULL,
-	"school_id" integer,
-	"graduation_year" smallint NOT NULL,
+	"class_name" varchar(32),
+	"graduation_year" smallint,
 	"gender" "gender"
 );
 --> statement-breakpoint
-CREATE TABLE "subject_competencies" (
+CREATE TABLE "subject_abilities" (
 	"subject_id" integer NOT NULL,
-	"competency_id" integer NOT NULL,
+	"ability_id" integer NOT NULL,
 	"weight" real NOT NULL,
-	CONSTRAINT "subject_competencies_subject_id_competency_id_pk" PRIMARY KEY("subject_id","competency_id"),
-	CONSTRAINT "subject_competencies_weight" CHECK ("subject_competencies"."weight" between 0 and 1)
+	CONSTRAINT "subject_abilities_subject_id_ability_id_pk" PRIMARY KEY("subject_id","ability_id"),
+	CONSTRAINT "subject_abilities_weight" CHECK ("subject_abilities"."weight" between 0 and 1)
 );
 --> statement-breakpoint
 CREATE TABLE "subjects" (
@@ -98,22 +89,27 @@ CREATE TABLE "subjects" (
 --> statement-breakpoint
 CREATE TABLE "users" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"email" varchar(255) NOT NULL,
+	"role" "role" NOT NULL,
+	"name" text NOT NULL,
+	"email" varchar(255),
+	"nis" varchar(20),
 	"password_hash" text NOT NULL,
-	"role" "role" DEFAULT 'student' NOT NULL,
+	"must_change_password" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "users_email_unique" UNIQUE("email")
+	CONSTRAINT "users_email_unique" UNIQUE("email"),
+	CONSTRAINT "users_nis_unique" UNIQUE("nis"),
+	CONSTRAINT "users_login" CHECK (case when "users"."role" = 'student' then "users"."nis" is not null and "users"."email" is null
+      else "users"."email" is not null and "users"."nis" is null end)
 );
 --> statement-breakpoint
-ALTER TABLE "career_competencies" ADD CONSTRAINT "career_competencies_career_id_careers_id_fk" FOREIGN KEY ("career_id") REFERENCES "public"."careers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "career_competencies" ADD CONSTRAINT "career_competencies_competency_id_competencies_id_fk" FOREIGN KEY ("competency_id") REFERENCES "public"."competencies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "career_abilities" ADD CONSTRAINT "career_abilities_career_id_careers_id_fk" FOREIGN KEY ("career_id") REFERENCES "public"."careers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "career_abilities" ADD CONSTRAINT "career_abilities_ability_id_abilities_id_fk" FOREIGN KEY ("ability_id") REFERENCES "public"."abilities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grades" ADD CONSTRAINT "grades_student_id_users_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grades" ADD CONSTRAINT "grades_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grades" ADD CONSTRAINT "grades_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recommendation_items" ADD CONSTRAINT "recommendation_items_recommendation_id_recommendations_id_fk" FOREIGN KEY ("recommendation_id") REFERENCES "public"."recommendations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "recommendation_items" ADD CONSTRAINT "recommendation_items_career_id_careers_id_fk" FOREIGN KEY ("career_id") REFERENCES "public"."careers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recommendation_items" ADD CONSTRAINT "recommendation_items_career_id_careers_id_fk" FOREIGN KEY ("career_id") REFERENCES "public"."careers"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recommendations" ADD CONSTRAINT "recommendations_student_id_users_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "student_profiles" ADD CONSTRAINT "student_profiles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "student_profiles" ADD CONSTRAINT "student_profiles_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "subject_competencies" ADD CONSTRAINT "subject_competencies_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "subject_competencies" ADD CONSTRAINT "subject_competencies_competency_id_competencies_id_fk" FOREIGN KEY ("competency_id") REFERENCES "public"."competencies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "subject_abilities" ADD CONSTRAINT "subject_abilities_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "subject_abilities" ADD CONSTRAINT "subject_abilities_ability_id_abilities_id_fk" FOREIGN KEY ("ability_id") REFERENCES "public"."abilities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subjects" ADD CONSTRAINT "subjects_parent_id_subjects_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."subjects"("id") ON DELETE no action ON UPDATE no action;

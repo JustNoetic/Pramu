@@ -1,15 +1,30 @@
-// Usage: npm run db:make-admin -- <email>   (the user must have registered first)
-import { users } from '@pramu/shared/schema';
+// Usage: npm run db:make-admin -- <email> [name]
+// Creates an admin with a random temporary password (printed once), or resets an existing admin's password.
+// Accounts are never self-registered, so this is how the first admin gets in on a real Postgres database.
+import { users } from '@panca-talent/shared/schema';
 import { eq } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import { hashPassword } from '../lib/auth';
 import { closeDb, db } from './client';
 
 const email = process.argv[2]?.trim().toLowerCase();
-if (!email) {
-  console.error('Pemakaian: npm run db:make-admin -- <email>');
+const name = process.argv.slice(3).join(' ').trim() || 'Admin';
+if (!email || !email.includes('@')) {
+  console.error('Pemakaian: npm run db:make-admin -- <email> [nama]');
   process.exit(1);
 }
 
-const [user] = await db.update(users).set({ role: 'admin' }).where(eq(users.email, email)).returning({ id: users.id });
-console.log(user ? `${email} sekarang admin.` : `Pengguna ${email} tidak ditemukan. Daftar dulu lewat /auth/register.`);
+const password = randomBytes(9).toString('base64url');
+const passwordHash = await hashPassword(password);
+const [existing] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.email, email));
+
+if (existing && existing.role !== 'admin') {
+  console.error(`${email} sudah dipakai akun ${existing.role}. Pakai email lain.`);
+  process.exitCode = 1;
+} else {
+  if (existing) await db.update(users).set({ passwordHash, mustChangePassword: true }).where(eq(users.id, existing.id));
+  else await db.insert(users).values({ role: 'admin', name, email, passwordHash, mustChangePassword: true });
+  console.log(`${existing ? 'Kata sandi admin direset' : 'Admin dibuat'}: ${email}`);
+  console.log(`Kata sandi sementara: ${password}  (wajib diganti saat login pertama)`);
+}
 await closeDb();
-process.exitCode = user ? 0 : 1;

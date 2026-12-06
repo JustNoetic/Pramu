@@ -1,5 +1,5 @@
-import { type GradeInput, gradesBulkSchema, semesterRange } from '@pramu/shared';
-import { grades as gradesTable, subjects } from '@pramu/shared/schema';
+import { type GradeInput, gradesBulkSchema, semesterRange } from '@panca-talent/shared';
+import { grades as gradesTable, subjects } from '@panca-talent/shared/schema';
 import { asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { Db } from '../db/client';

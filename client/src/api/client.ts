@@ -1,4 +1,4 @@
-import type { ApiError } from '@pramu/shared';
+import type { ApiError } from '@panca-talent/shared';
 
 export class ApiRequestError extends Error {
   constructor(public status: number, public body: ApiError) {
