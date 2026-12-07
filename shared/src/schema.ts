@@ -4,6 +4,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  date,
   integer,
   jsonb,
   pgEnum,
@@ -23,12 +24,16 @@ export const genderEnum = pgEnum('gender', ['L', 'P']);
 export const subjectGroupEnum = pgEnum('subject_group', ['umum', 'kejuruan', 'konsentrasi', 'pilihan', 'mulok', 'pkl']);
 export const departmentEnum = pgEnum('department', ['front_office', 'housekeeping', 'fnb_service', 'fnb_production', 'general']);
 export const abilityTypeEnum = pgEnum('ability_type', ['hard', 'soft']);
+export const assessmentKindEnum = pgEnum('assessment_kind', ['pancawaluya', 'kompetensi']);
+export const talentInterestEnum = pgEnum('talent_interest', ['front_office', 'housekeeping', 'fnb', 'english', 'digital', 'unidentified']);
 
 export type Role = (typeof roleEnum.enumValues)[number];
 export type Gender = (typeof genderEnum.enumValues)[number];
 export type SubjectGroup = (typeof subjectGroupEnum.enumValues)[number];
 export type Department = (typeof departmentEnum.enumValues)[number];
 export type AbilityType = (typeof abilityTypeEnum.enumValues)[number];
+export type AssessmentKind = (typeof assessmentKindEnum.enumValues)[number];
+export type TalentInterest = (typeof talentInterestEnum.enumValues)[number];
 
 const weight = () => real().notNull();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -155,6 +160,68 @@ export const recommendationItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.recommendationId, t.careerId] })],
 );
+
+// Assessment lists from the school (Pancawaluya indicators, Kompetensi skills). Seed data, no editing UI.
+export const assessmentItems = pgTable('assessment_items', {
+  id: serial().primaryKey(),
+  code: varchar({ length: 32 }).notNull().unique(),
+  kind: assessmentKindEnum().notNull(),
+  group: text().notNull(), // Pancawaluya aspect (Cageur…Singer) or Kompetensi field (Front Office…)
+  name: text().notNull(),
+  sort: smallint().notNull(),
+});
+
+/** How an assessment item feeds the matching abilities. */
+export const itemAbilities = pgTable(
+  'item_abilities',
+  {
+    itemId: integer().notNull().references(() => assessmentItems.id, { onDelete: 'cascade' }),
+    abilityId: integer().notNull().references(() => abilities.id, { onDelete: 'cascade' }),
+    weight: weight(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.itemId, t.abilityId] }),
+    check('item_abilities_weight', sql`${t.weight} between 0 and 1`),
+  ],
+);
+
+/** One teacher session for one student: a score per assessed item. `note` is hidden from students. */
+export const assessments = pgTable('assessments', {
+  id: serial().primaryKey(),
+  studentId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teacherId: integer().references(() => users.id, { onDelete: 'set null' }),
+  kind: assessmentKindEnum().notNull(),
+  date: date({ mode: 'string' }).notNull(),
+  note: text(),
+  createdAt: createdAt(),
+});
+
+export const assessmentScores = pgTable(
+  'assessment_scores',
+  {
+    assessmentId: integer().notNull().references(() => assessments.id, { onDelete: 'cascade' }),
+    itemId: integer().notNull().references(() => assessmentItems.id, { onDelete: 'restrict' }),
+    score: smallint().notNull(),
+    evidenceUrl: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.assessmentId, t.itemId] }),
+    check('assessment_scores_score', sql`${t.score} between 1 and 4`),
+  ],
+);
+
+/** Teacher's view of a student's interest and potential. Display only (not used in matching). */
+export const talentMappings = pgTable('talent_mappings', {
+  id: serial().primaryKey(),
+  studentId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teacherId: integer().references(() => users.id, { onDelete: 'set null' }),
+  date: date({ mode: 'string' }).notNull(),
+  interest: talentInterestEnum().notNull(),
+  potential: text().notNull(),
+  recommendation: text().notNull(),
+  note: text(),
+  createdAt: createdAt(),
+});
 
 // Relations (for db.query.*)
 export const usersRelations = relations(users, ({ one, many }) => ({

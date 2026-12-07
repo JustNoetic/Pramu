@@ -1,4 +1,4 @@
-import type { AbilityType, Department, Role, SubjectGroup, User } from '@panca-talent/shared';
+import type { AbilityType, AssessmentKind, Department, Role, SubjectGroup, TalentInterest, User } from '@panca-talent/shared';
 
 export const departmentLabel: Record<Department, string> = {
   front_office: 'Front Office',
@@ -25,6 +25,36 @@ export const genderLabel = { L: 'Laki-laki', P: 'Perempuan' } as const;
 
 /** Class names used at SMK Negeri 1 Cisarua's Perhotelan program. */
 export const classOptions = ['X PH', 'XI PH', 'XII PH'];
+
+export const kindLabel: Record<AssessmentKind, string> = { pancawaluya: 'Pancawaluya', kompetensi: 'Kompetensi' };
+
+/** Assessment scale 1–4 (school's rubric). */
+export const scoreLabel: Record<number, string> = { 1: 'Perlu bimbingan', 2: 'Mulai berkembang', 3: 'Kompeten', 4: 'Sangat berkembang' };
+
+/** The five Pancawaluya values, in order. */
+export const pancawaluya: [string, string][] = [
+  ['Cageur', 'Sehat, bersih, menjaga keselamatan'],
+  ['Bageur', 'Ramah, peduli, empati'],
+  ['Bener', 'Jujur, disiplin, bertanggung jawab'],
+  ['Pinter', 'Berpengetahuan dan kompeten'],
+  ['Singer', 'Terampil, cekatan, kreatif'],
+];
+
+export const interestLabel: Record<TalentInterest, string> = {
+  front_office: 'Front Office',
+  housekeeping: 'Housekeeping',
+  fnb: 'Food and Beverage',
+  english: 'English for Hospitality',
+  digital: 'Digital Hospitality',
+  unidentified: 'Belum teridentifikasi',
+};
+
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export const formatDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', { dateStyle: 'medium' });
 
 export const classLabel = (n: number) => ({ 10: 'X', 11: 'XI', 12: 'XII' })[n] ?? String(n);
 

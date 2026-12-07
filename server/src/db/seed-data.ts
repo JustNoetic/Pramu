@@ -1,6 +1,6 @@
 // Seed data (codes, not ids). Source: docs/riset_kurikulum.md. Weights = initial guesses, to be reviewed.
 // Agama, Pancasila, Sejarah: graded but not mapped. They don't differentiate between hotel careers.
-import type { AbilityType, Department, SubjectGroup } from '@panca-talent/shared/schema';
+import type { AbilityType, AssessmentKind, Department, SubjectGroup } from '@panca-talent/shared/schema';
 
 type Subject = { code: string; name: string; group: SubjectGroup; classFrom: number; classTo: number; parent?: string };
 type Ability = { code: string; name: string; type: AbilityType; department: Department };
@@ -65,6 +65,10 @@ export const abilities: Ability[] = [
   { code: 'SOFT_COMM', name: 'Komunikasi', type: 'soft', department: 'general' },
   { code: 'SOFT_SERVICE', name: 'Layanan prima & sikap melayani', type: 'soft', department: 'general' },
   { code: 'SOFT_CREATIVITY', name: 'Kreativitas & estetika', type: 'soft', department: 'general' },
+  // Fed by Pancawaluya assessments (no subject maps to them)
+  { code: 'SOFT_INTEGRITY', name: 'Integritas & disiplin', type: 'soft', department: 'general' },
+  { code: 'SOFT_TEAMWORK', name: 'Kerja sama tim', type: 'soft', department: 'general' },
+  { code: 'SOFT_INITIATIVE', name: 'Inisiatif & adaptasi', type: 'soft', department: 'general' },
 ];
 
 const FO = ['FO_RESV', 'FO_RECEPTION', 'FO_PORTER', 'FO_CASHIER', 'FO_INFO', 'FO_PHONE'];
@@ -227,4 +231,49 @@ export const careers: Career[] = [
     nextPath: 'Pemilik usaha → pengembangan jaringan usaha',
     abilities: [['GEN_ENTREPRENEUR', 1, 0.7], ['GEN_BUSINESS', 0.7, 0], ['GEN_NUMERACY', 0.5, 0], ['SOFT_SERVICE', 0.5, 0], ['SOFT_CREATIVITY', 0.4, 0]],
   },
+];
+
+type AssessmentItem = {
+  code: string;
+  kind: AssessmentKind;
+  group: string;
+  name: string;
+  /** [abilityCode, weight]: how the score feeds matching. First guess, to review with teachers. */
+  abilities: [string, number][];
+};
+
+/** From the school's PANCA TALENT prototype. Order = display order. */
+export const assessmentItems: AssessmentItem[] = [
+  // Pancawaluya (character), scale 1–4
+  { code: 'PW_C1', kind: 'pancawaluya', group: 'Cageur', name: 'Menjaga grooming', abilities: [['SOFT_SERVICE', 0.6]] },
+  { code: 'PW_C2', kind: 'pancawaluya', group: 'Cageur', name: 'Menerapkan K3', abilities: [['GEN_CHSE', 1]] },
+  { code: 'PW_C3', kind: 'pancawaluya', group: 'Cageur', name: 'Menjaga kebersihan area kerja', abilities: [['GEN_CHSE', 0.7], ['HK_PUBLIC', 0.5]] },
+  { code: 'PW_C4', kind: 'pancawaluya', group: 'Cageur', name: 'Menjaga kesiapan fisik', abilities: [['GEN_FITNESS', 1]] },
+  { code: 'PW_B1', kind: 'pancawaluya', group: 'Bageur', name: 'Ramah kepada tamu', abilities: [['SOFT_SERVICE', 1], ['SOFT_COMM', 0.5]] },
+  { code: 'PW_B2', kind: 'pancawaluya', group: 'Bageur', name: 'Kerja sama tim', abilities: [['SOFT_TEAMWORK', 1]] },
+  { code: 'PW_B3', kind: 'pancawaluya', group: 'Bageur', name: 'Menunjukkan empati', abilities: [['SOFT_SERVICE', 0.8]] },
+  { code: 'PW_B4', kind: 'pancawaluya', group: 'Bageur', name: 'Peduli terhadap lingkungan', abilities: [['GEN_CHSE', 0.5]] },
+  { code: 'PW_N1', kind: 'pancawaluya', group: 'Bener', name: 'Disiplin waktu', abilities: [['SOFT_INTEGRITY', 1]] },
+  { code: 'PW_N2', kind: 'pancawaluya', group: 'Bener', name: 'Jujur dan bertanggung jawab', abilities: [['SOFT_INTEGRITY', 1], ['FO_CASHIER', 0.3]] },
+  { code: 'PW_N3', kind: 'pancawaluya', group: 'Bener', name: 'Mematuhi SOP', abilities: [['SOFT_INTEGRITY', 0.6], ['GEN_BUSINESS', 0.5]] },
+  { code: 'PW_N4', kind: 'pancawaluya', group: 'Bener', name: 'Menjaga privasi tamu', abilities: [['SOFT_INTEGRITY', 0.6], ['FO_RECEPTION', 0.4]] },
+  { code: 'PW_P1', kind: 'pancawaluya', group: 'Pinter', name: 'Memahami SOP Front Office', abilities: [['FO_RECEPTION', 0.6], ['FO_RESV', 0.6], ['FO_INFO', 0.6]] },
+  { code: 'PW_P2', kind: 'pancawaluya', group: 'Pinter', name: 'Komunikasi bahasa Inggris', abilities: [['SOFT_ENGLISH', 1]] },
+  { code: 'PW_P3', kind: 'pancawaluya', group: 'Pinter', name: 'Memahami prosedur hotel', abilities: [['GEN_BUSINESS', 1]] },
+  { code: 'PW_P4', kind: 'pancawaluya', group: 'Pinter', name: 'Memecahkan masalah pelayanan', abilities: [['SOFT_SERVICE', 0.6], ['SOFT_INITIATIVE', 0.6]] },
+  { code: 'PW_S1', kind: 'pancawaluya', group: 'Singer', name: 'Kecekatan bekerja', abilities: [['GEN_FITNESS', 0.5], ['SOFT_INITIATIVE', 0.5]] },
+  { code: 'PW_S2', kind: 'pancawaluya', group: 'Singer', name: 'Kreativitas menyelesaikan masalah', abilities: [['SOFT_CREATIVITY', 1]] },
+  { code: 'PW_S3', kind: 'pancawaluya', group: 'Singer', name: 'Inisiatif bekerja', abilities: [['SOFT_INITIATIVE', 1]] },
+  { code: 'PW_S4', kind: 'pancawaluya', group: 'Singer', name: 'Beradaptasi dengan situasi', abilities: [['SOFT_INITIATIVE', 0.8]] },
+  // Kompetensi (practical skills, assessed by demonstration against SOP), scale 1–4
+  { code: 'KP_FO_GREET', kind: 'kompetensi', group: 'Front Office', name: 'Greeting dan welcoming guest', abilities: [['FO_RECEPTION', 0.7], ['SOFT_SERVICE', 0.6]] },
+  { code: 'KP_FO_RESV', kind: 'kompetensi', group: 'Front Office', name: 'Melaksanakan reservasi', abilities: [['FO_RESV', 1]] },
+  { code: 'KP_FO_CHECKIN', kind: 'kompetensi', group: 'Front Office', name: 'Prosedur check-in', abilities: [['FO_RECEPTION', 1]] },
+  { code: 'KP_FO_CHECKOUT', kind: 'kompetensi', group: 'Front Office', name: 'Prosedur check-out dan pembayaran', abilities: [['FO_CASHIER', 1]] },
+  { code: 'KP_FO_COMPLAINT', kind: 'kompetensi', group: 'Front Office', name: 'Menangani keluhan tamu', abilities: [['SOFT_SERVICE', 0.8], ['SOFT_COMM', 0.6], ['FO_INFO', 0.4]] },
+  { code: 'KP_HK_BED', kind: 'kompetensi', group: 'Housekeeping', name: 'Making bed sesuai standar', abilities: [['HK_ROOM', 1]] },
+  { code: 'KP_HK_ROOM', kind: 'kompetensi', group: 'Housekeeping', name: 'Membersihkan kamar sesuai SOP', abilities: [['HK_ROOM', 1], ['HK_PUBLIC', 0.3]] },
+  { code: 'KP_FB_TABLE', kind: 'kompetensi', group: 'Food and Beverage', name: 'Table setting dan persiapan pelayanan', abilities: [['FBS_SERVICE', 1]] },
+  { code: 'KP_EN_COMM', kind: 'kompetensi', group: 'English for Hospitality', name: 'Komunikasi bahasa Inggris', abilities: [['SOFT_ENGLISH', 1]] },
+  { code: 'KP_DH_SYSTEM', kind: 'kompetensi', group: 'Digital Hospitality', name: 'Mengoperasikan sistem reservasi/hotel', abilities: [['GEN_DIGITAL', 1], ['FO_RESV', 0.4]] },
 ];

@@ -1,10 +1,13 @@
 import type {
+  Assessment,
+  AssessmentItem,
   Career,
   Grade,
   Recommendation,
   RecommendationDetail,
   Student,
   Subject,
+  TalentMapping,
   User,
 } from '@panca-talent/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -29,6 +32,20 @@ export const useMe = () =>
 
 export const useSubjects = () => useQuery({ queryKey: ['subjects'], queryFn: () => api<Subject[]>('/subjects'), ...catalog });
 export const useCareers = () => useQuery({ queryKey: ['careers'], queryFn: () => api<Career[]>('/careers'), ...catalog });
+
+export const useAssessmentItems = () =>
+  useQuery({ queryKey: ['assessment-items'], queryFn: () => api<AssessmentItem[]>('/assessment-items'), staleTime: Infinity });
+
+/** Teacher views of one student. Keys share the ['student', id] prefix so one invalidation refreshes them all. */
+export const useStudent = (id: number) =>
+  useQuery({ queryKey: ['student', id], queryFn: () => api<Student>(`/teacher/students/${id}`) });
+export const useStudentAssessments = (id: number) =>
+  useQuery({ queryKey: ['student', id, 'assessments'], queryFn: () => api<Assessment[]>(`/teacher/students/${id}/assessments`) });
+export const useStudentMappings = (id: number) =>
+  useQuery({ queryKey: ['student', id, 'mappings'], queryFn: () => api<TalentMapping[]>(`/teacher/students/${id}/talent-mappings`) });
+
+export const useMyAssessments = () => useQuery({ queryKey: ['me', 'assessments'], queryFn: () => api<Assessment[]>('/me/assessments') });
+export const useMyMappings = () => useQuery({ queryKey: ['me', 'mappings'], queryFn: () => api<TalentMapping[]>('/me/talent-mappings') });
 
 export const useProfile = () => useQuery({ queryKey: ['me', 'profile'], queryFn: () => api<Student>('/me/profile') });
 export const useGrades = () => useQuery({ queryKey: ['me', 'grades'], queryFn: () => api<Grade[]>('/me/grades') });

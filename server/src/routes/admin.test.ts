@@ -26,13 +26,13 @@ describe('access', () => {
 
 describe('crud', () => {
   it('create → read → patch → delete an ability', async () => {
-    const created = await api('POST', '/admin/abilities', { code: 'SOFT_TEAMWORK', name: 'Kerja tim', type: 'soft', department: 'general' });
+    const created = await api('POST', '/admin/abilities', { code: 'SOFT_TEST', name: 'Kerja tim', type: 'soft', department: 'general' });
     expect(created.status).toBe(201);
     const { id } = created.body;
 
     expect((await api('GET', `/admin/abilities/${id}`)).body.name).toBe('Kerja tim');
     const patched = await api('PATCH', `/admin/abilities/${id}`, { name: 'Kerja sama tim' });
-    expect(patched.body).toMatchObject({ id, code: 'SOFT_TEAMWORK', name: 'Kerja sama tim' });
+    expect(patched.body).toMatchObject({ id, code: 'SOFT_TEST', name: 'Kerja sama tim' });
 
     expect((await api('DELETE', `/admin/abilities/${id}`)).status).toBe(204);
     expect((await api('GET', `/admin/abilities/${id}`)).status).toBe(404);

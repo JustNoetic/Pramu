@@ -1,6 +1,7 @@
 // Generic staff table + form, mirrors server/src/lib/crud.ts (and the account routes, which share its shape).
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { useList } from '../../api/hooks';
 import { ErrorBox, Field, Loading, Notice, PageHeader } from '../../components/ui';
@@ -34,7 +35,7 @@ const fromDraft = (fields: FieldDef[], draft: Draft) =>
     return [f.key, numeric && v !== '' ? Number(v) : v];
   }));
 
-export function AdminResource({ path, title, description, noun, fields, labelKey = 'name', catalogKey, resetPassword, searchable }: {
+export function AdminResource({ path, title, description, noun, fields, labelKey = 'name', catalogKey, resetPassword, searchable, rowLink }: {
   /** API base path, e.g. "/admin/subjects". */
   path: string;
   title: string;
@@ -49,6 +50,8 @@ export function AdminResource({ path, title, description, noun, fields, labelKey
   /** Adds a "Reset sandi" action (POST <path>/:id/reset-password). */
   resetPassword?: boolean;
   searchable?: boolean;
+  /** Adds an "Buka" link per row (e.g. to a detail page). */
+  rowLink?: (row: Row) => string;
 }) {
   const qc = useQueryClient();
   const list = useList<Row>(path);
@@ -179,6 +182,7 @@ export function AdminResource({ path, title, description, noun, fields, labelKey
                 <tr key={row.id}>
                   {columns.map((f) => <td key={f.key}>{display(f, row[f.key])}</td>)}
                   <td className="actions">
+                    {rowLink && <Link className="btn btn-small btn-primary" to={rowLink(row)}>Buka</Link>}
                     <button className="btn btn-small" onClick={() => open({ kind: 'edit', row })}>Ubah</button>
                     {resetPassword && <button className="btn btn-small" onClick={() => open({ kind: 'reset', row })}>Reset sandi</button>}
                     <button

@@ -1,7 +1,9 @@
 // Upserts seed data by code. Re-running resets seeded rows to defaults; admin-added rows are kept.
 import {
   abilities,
+  assessmentItems,
   careerAbilities,
+  itemAbilities,
   careers,
   subjectAbilities,
   subjects,
@@ -63,6 +65,18 @@ export async function seed(db: Db) {
         c.abilities.map(([k, weight, minLevel]) => ({ careerId: need(careerIds, c.code), abilityId: need(abilityIds, k), weight, minLevel })),
       ))
       .onConflictDoUpdate({ target: [careerAbilities.careerId, careerAbilities.abilityId], set: excluded('weight', 'minLevel') });
+
+    const itemIds = idMap(
+      await tx.insert(assessmentItems).values(data.assessmentItems.map(({ abilities: _, ...item }, sort) => ({ ...item, sort })))
+        .onConflictDoUpdate({ target: assessmentItems.code, set: excluded('kind', 'group', 'name', 'sort') })
+        .returning({ id: assessmentItems.id, code: assessmentItems.code }),
+    );
+
+    await tx.insert(itemAbilities)
+      .values(data.assessmentItems.flatMap((item) =>
+        item.abilities.map(([k, weight]) => ({ itemId: need(itemIds, item.code), abilityId: need(abilityIds, k), weight })),
+      ))
+      .onConflictDoUpdate({ target: [itemAbilities.itemId, itemAbilities.abilityId], set: excluded('weight') });
   });
 }
 

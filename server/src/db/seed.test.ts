@@ -16,6 +16,10 @@ it('migrations apply and seed is idempotent', async () => {
   expect(await db.$count(schema.subjectAbilities)).toBe(data.subjectAbilities.length);
   expect(await db.$count(schema.careerAbilities)).toBe(data.careers.reduce((n, c) => n + c.abilities.length, 0));
 
+  expect(await db.$count(schema.assessmentItems)).toBe(data.assessmentItems.length);
+  expect(await db.$count(schema.itemAbilities)).toBe(data.assessmentItems.reduce((n, i) => n + i.abilities.length, 0));
+  expect(await db.$count(schema.assessmentItems, eq(schema.assessmentItems.kind, 'pancawaluya'))).toBe(20);
+
   const fo = await db.query.subjects.findFirst({ where: eq(schema.subjects.code, 'KKP_FO'), with: { parent: true } });
   expect(fo?.parent?.code).toBe('KKP');
 });

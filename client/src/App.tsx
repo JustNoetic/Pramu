@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout, RequireRole } from './components/Layout';
 import { AdminAbilities, AdminCareers, AdminSubjects } from './pages/admin/resources';
 import { WeightsPage } from './pages/admin/WeightsPage';
+import { AssessmentPage } from './pages/AssessmentPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { GradesPage } from './pages/GradesPage';
 import { HomePage } from './pages/HomePage';
@@ -11,6 +12,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ResultDetailPage } from './pages/ResultDetailPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { AdminTeachers, TeacherStudents } from './pages/staff/accounts';
+import { StudentDetailPage } from './pages/staff/StudentDetailPage';
 
 const student = (el: ReactNode) => <RequireRole role="student">{el}</RequireRole>;
 const staff = (el: ReactNode) => <RequireRole role={['teacher', 'admin']}>{el}</RequireRole>;
@@ -25,6 +27,7 @@ export function App() {
         <Route path="ganti-sandi" element={<ChangePasswordPage />} />
 
         <Route path="profil" element={student(<ProfilePage />)} />
+        <Route path="asesmen" element={student(<AssessmentPage />)} />
         <Route path="nilai" element={student(<GradesPage />)} />
         <Route path="hasil" element={student(<ResultsPage />)} />
         <Route path="hasil/:id" element={student(<ResultDetailPage />)} />
@@ -32,6 +35,7 @@ export function App() {
         <Route path="guru">
           <Route index element={<Navigate to="siswa" replace />} />
           <Route path="siswa" element={staff(<TeacherStudents />)} />
+          <Route path="siswa/:id" element={staff(<StudentDetailPage />)} />
         </Route>
 
         <Route path="admin">

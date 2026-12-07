@@ -8,7 +8,7 @@ import { homeFor, roleLabel } from '../lib/labels';
 import { Loading } from './ui';
 
 const nav: Record<Role, [string, string][]> = {
-  student: [['/profil', 'Profil'], ['/nilai', 'Nilai Rapor'], ['/hasil', 'Hasil']],
+  student: [['/profil', 'Profil'], ['/asesmen', 'Asesmen'], ['/nilai', 'Nilai Rapor'], ['/hasil', 'Hasil']],
   teacher: [['/guru/siswa', 'Siswa']],
   admin: [
     ['/admin/guru', 'Guru'], ['/guru/siswa', 'Siswa'], ['/admin/mapel', 'Mapel'], ['/admin/kemampuan', 'Kemampuan'],

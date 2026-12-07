@@ -2,7 +2,7 @@
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import id from 'zod/v4/locales/id.js';
-import { abilities, careerAbilities, careers, grades, studentProfiles, subjectAbilities, subjects } from './schema';
+import { abilities, assessmentKindEnum, careerAbilities, careers, grades, studentProfiles, subjectAbilities, subjects, talentInterestEnum } from './schema';
 
 z.config(id()); // default Zod messages in Bahasa Indonesia (client & server)
 
@@ -37,6 +37,30 @@ const profileFields = createInsertSchema(studentProfiles, {
 export const studentSchema = z.object({ name, nis, password }).extend(profileFields.shape);
 export const studentUpdateSchema = studentSchema.omit({ password: true }).partial();
 
+// Assessments & talent mapping (teacher)
+const isoDate = z.iso.date('Tanggal tidak valid');
+const optionalText = (max: number) =>
+  z.string().trim().max(max).nullish().transform((v) => v || null);
+
+export const assessmentSchema = z.object({
+  kind: z.enum(assessmentKindEnum.enumValues),
+  date: isoDate,
+  note: optionalText(2000),
+  scores: z.array(z.object({
+    itemId: z.number().int().positive(),
+    score: z.number().int().min(1, 'Skor 1–4').max(4, 'Skor 1–4'),
+    evidenceUrl: z.union([z.literal(''), z.url('Tautan bukti tidak valid')]).nullish().transform((v) => v || null),
+  })).min(1, 'Isi skor minimal satu indikator').max(100),
+});
+
+export const talentMappingSchema = z.object({
+  date: isoDate,
+  interest: z.enum(talentInterestEnum.enumValues),
+  potential: z.string().trim().min(1, 'Potensi wajib diisi').max(500),
+  recommendation: z.string().trim().min(1, 'Rekomendasi wajib diisi').max(2000),
+  note: optionalText(2000),
+});
+
 export const gradeSchema = createInsertSchema(grades, {
   semester: (s) => s.int().min(1).max(6),
   score: (s) => s.min(0).max(100),
@@ -62,6 +86,8 @@ export const careerSchema = createInsertSchema(careers, {
 export const subjectWeightSchema = createInsertSchema(subjectAbilities, { weight: unit });
 export const careerWeightSchema = createInsertSchema(careerAbilities, { weight: unit, minLevel: unit });
 
+export type AssessmentInput = z.infer<typeof assessmentSchema>;
+export type TalentMappingInput = z.infer<typeof talentMappingSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type StudentInput = z.infer<typeof studentSchema>;
 export type TeacherInput = z.infer<typeof teacherSchema>;

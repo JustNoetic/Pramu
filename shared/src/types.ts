@@ -1,6 +1,9 @@
 // API response types shared by client and server.
 import type {
   abilities,
+  AssessmentKind,
+  assessmentItems,
+  TalentInterest,
   careerAbilities,
   careers,
   Department,
@@ -53,5 +56,30 @@ export type RecommendationItem = {
 };
 
 export type RecommendationDetail = Recommendation & { items: RecommendationItem[] };
+
+export type AssessmentItem = typeof assessmentItems.$inferSelect;
+export type AssessmentScore = { itemId: number; score: number; evidenceUrl: string | null };
+
+/** `note` is only sent to staff. */
+export type Assessment = {
+  id: number;
+  studentId: number;
+  kind: AssessmentKind;
+  date: string;
+  teacherName: string | null;
+  note?: string | null;
+  scores: AssessmentScore[];
+};
+
+export type TalentMapping = {
+  id: number;
+  studentId: number;
+  date: string;
+  interest: TalentInterest;
+  potential: string;
+  recommendation: string;
+  teacherName: string | null;
+  note?: string | null;
+};
 
 export type ApiError = { error: string; code?: 'password_change_required'; issues?: { path?: string; message: string }[] };

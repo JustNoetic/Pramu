@@ -96,6 +96,8 @@ Enum:
 - `subject_group`: umum | kejuruan | konsentrasi | pilihan | mulok | pkl
 - `department`: front_office | housekeeping | fnb_service | fnb_production | general
 - `ability_type`: hard | soft
+- `assessment_kind`: pancawaluya | kompetensi
+- `talent_interest`: front_office | housekeeping | fnb | english | digital | unidentified
 
 | Tabel | Kolom | Catatan |
 |---|---|---|
@@ -107,6 +109,11 @@ Enum:
 | `grades` | id, student_id FK, subject_id FK, semester 1–6, score 0–100 | UQ(student, subject, semester) |
 | `careers` | id, code UQ, title, department, kkni_level?, description, next_path | kkni_level null = di luar KKNI (wirausaha) |
 | `career_abilities` | career_id FK, ability_id FK, weight 0–1, min_level 0–1 | PK gabungan |
+| `assessment_items` | id, code UQ, kind, group, name, sort | daftar sekolah (20 Pancawaluya, 10 Kompetensi); seed, tanpa UI edit |
+| `item_abilities` | item_id FK, ability_id FK, weight 0–1 | PK gabungan; dipakai matching v2 (fase 4) |
+| `assessments` | id, student_id FK, teacher_id FK? (set null), kind, date, note?, created_at | satu form per siswa; `note` tidak dikirim ke siswa |
+| `assessment_scores` | assessment_id FK, item_id FK, score 1–4, evidence_url? | PK gabungan; item harus sejenis dengan asesmen (dicek di route) |
+| `talent_mappings` | id, student_id FK, teacher_id FK?, date, interest, potential, recommendation, note?, created_at | display only, tidak dipakai matching |
 | `recommendations` | id, student_id FK, algo_version, created_at | snapshot |
 | `recommendation_items` | recommendation_id FK, career_id FK, rank, score, breakdown JSONB | |
 
@@ -119,13 +126,15 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 |---|---|---|
 | POST | /auth/login (`login` = email atau NIS), /auth/logout | publik |
 | GET | /auth/me · POST /auth/password | login (juga saat wajib ganti sandi) |
-| GET | /me/profile (read-only) | student |
-| GET | /subjects, /careers, /careers/:id | publik |
+| GET | /me/profile (read-only), /me/assessments[?kind], /me/talent-mappings (tanpa `note`) | student |
+| GET | /subjects, /careers, /careers/:id, /assessment-items | publik |
 | GET/PUT | /me/grades (PUT = ganti seluruh set; semester dicek vs kelas mapel) | student |
 | POST/GET | /me/recommendations, /me/recommendations/:id | student |
 | CRUD | /admin/subjects, /admin/abilities, /admin/careers (GET, GET/:id, POST, PATCH/:id, DELETE/:id) | admin |
 | GET/POST/PATCH/DELETE | /admin/teachers[/:id] + POST /:id/reset-password | admin |
 | GET/POST/PATCH/DELETE | /teacher/students[/:id] + POST /:id/reset-password | teacher, admin |
+| GET/POST | /teacher/students/:id/assessments[?kind] · GET/PUT/DELETE /teacher/assessments/:id (PUT = ganti tanggal, catatan, seluruh skor) | teacher, admin |
+| GET/POST | /teacher/students/:id/talent-mappings · PUT/DELETE /teacher/talent-mappings/:id | teacher, admin |
 | GET/PUT/DELETE | /admin/weights/subjects[/:subjectId/:abilityId], /admin/weights/careers[/:careerId/:abilityId] (PUT = upsert) | admin |
 
 - Sesi: JWT HS256 di cookie `token` (httpOnly, SameSite=Lax, 7 hari). `requireAuth(roles?)` → 401/403; user & role dibaca dari DB tiap request (akun terhapus → 401 + cookie dihapus).
@@ -138,7 +147,8 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 
 ## Seed data (`server/src/db/seed-data.ts`, upsert per `code`)
 - `subjects` (19): mapel Kurikulum Merdeka; KKP + 5 sub-mapel (FO, HK, FBS, FP, HDS)
-- `abilities` (27): elemen CP Fase E/F + umum + soft skill
+- `abilities` (30): elemen CP Fase E/F + umum + soft skill; 3 soft skill baru (integritas, kerja sama tim, inisiatif) hanya diisi Pancawaluya
+- `assessment_items` (30) + `item_abilities`: dari prototipe sekolah; bobot = tebakan awal, perlu review guru
 - `careers` (20): jabatan entry-level (lihat riset)
 - Agama, Pancasila, Sejarah tidak dipetakan (tidak membedakan karier)
 - Bobot awal: tebakan manual, perlu review praktisi/guru
@@ -150,7 +160,8 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 - [x] /admin/* + test
 - [x] Halaman client: masuk, profil, nilai rapor, hasil, admin (CRUD + bobot)
 - [x] Fase 1 Panca Talent: rename, hapus sekolah, peran guru, login NIS, ganti sandi wajib, akun guru/siswa
-- [ ] Fase 2–5: asesmen Pancawaluya & Kompetensi, talent mapping, verifikasi nilai & prestasi, matching v2, dasbor
+- [x] Fase 2: asesmen Pancawaluya & Kompetensi (satu form per siswa), talent mapping, tampilan siswa
+- [ ] Fase 3–5: verifikasi nilai & prestasi, matching v2, dasbor
 
 ## Keputusan terbuka
 - Rapor konsentrasi: satu nilai atau per elemen? (skema mendukung keduanya via `parent_id`; satu nilai saja → ranking antar departemen nyaris tidak terbedakan)
@@ -163,6 +174,7 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 | / | publik | landing → redirect sesuai role bila login |
 | /masuk | publik | email (staf) atau NIS (siswa) |
 | /ganti-sandi | login | wajib bila `mustChangePassword` (RequireRole mengalihkan ke sini) |
-| /profil, /nilai, /hasil, /hasil/:id | student | /profil read-only; /nilai: toggle rapor konsentrasi dirinci |
+| /profil, /asesmen, /nilai, /hasil, /hasil/:id | student | /profil read-only; /asesmen: profil (skor terbaru per indikator), talent mapping, riwayat |
 | /guru/siswa | teacher, admin | CRUD siswa + reset sandi + cari |
+| /guru/siswa/:id?tab= | teacher, admin | Ringkasan · Pancawaluya · Kompetensi · Talent Mapping |
 | /admin/guru, /mapel, /kemampuan, /karier, /bobot | admin | |
