@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Grade, RecommendationDetail, Subject, SubjectGroup } from '@panca-talent/shared';
+import type { Grade, GradeSemester, RecommendationDetail, Subject, SubjectGroup } from '@panca-talent/shared';
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client';
-import { useGrades, useSubjects } from '../api/hooks';
+import { useGrades, useMySemesters, useSubjects } from '../api/hooks';
+import { ReviewActions, StatusBadge } from '../components/review';
 import { ErrorBox, Loading, Notice, PageHeader } from '../components/ui';
-import { semesterRange, subjectGroupLabel } from '../lib/labels';
+import { formatDate, semesterRange, subjectGroupLabel } from '../lib/labels';
 
 const SEMESTERS = [1, 2, 3, 4, 5, 6];
 const GROUP_ORDER = Object.keys(subjectGroupLabel) as SubjectGroup[];
@@ -15,12 +16,32 @@ const isValidScore = (v: string) => v === '' || (/^\d+([.,]\d+)?$/.test(v) && Nu
 export function GradesPage() {
   const subjects = useSubjects();
   const grades = useGrades();
-  if (subjects.isPending || grades.isPending) return <Loading />;
-  if (subjects.error || grades.error) return <ErrorBox error={subjects.error ?? grades.error} />;
-  return <GradesForm subjects={subjects.data} initial={grades.data} />;
+  const semesters = useMySemesters();
+  return (
+    <>
+      <PageHeader title="Nilai rapor">
+        Isi nilai akhir (0–100) tiap mapel per semester. Kosongkan bila tidak ada. Kolom abu-abu = mapel tidak diajarkan di semester itu.
+        Guru memverifikasi tiap semester; hanya semester terverifikasi yang dipakai untuk rekomendasi karier.
+      </PageHeader>
+      {subjects.isPending || grades.isPending || semesters.isPending ? <Loading /> : !subjects.data || !grades.data || !semesters.data ? (
+        <ErrorBox error={subjects.error ?? grades.error ?? semesters.error} />
+      ) : (
+        <GradesForm subjects={subjects.data} initial={grades.data} semesters={semesters.data} />
+      )}
+    </>
+  );
 }
 
-function GradesForm({ subjects, initial }: { subjects: Subject[]; initial: Grade[] }) {
+/** Grade table. Without `studentId` it is the student's own form (changes await verification); with it, a teacher's (auto-verified). */
+export function GradesForm({ subjects, initial, semesters, studentId }: {
+  subjects: Subject[];
+  initial: Grade[];
+  semesters: GradeSemester[];
+  studentId?: number;
+}) {
+  const teacher = studentId !== undefined;
+  const statusOf = new Map(semesters.map((s) => [s.semester, s]));
+  const rejected = semesters.filter((s) => s.status === 'rejected');
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [scores, setScores] = useState<Record<string, string>>(() =>
@@ -44,30 +65,39 @@ function GradesForm({ subjects, initial }: { subjects: Subject[]; initial: Grade
     });
 
   const save = useMutation({
-    mutationFn: async (thenRecommend: boolean) => {
-      const saved = await api<Grade[]>('/me/grades', { method: 'PUT', body: { grades: payload() } });
-      qc.setQueryData(['me', 'grades'], saved);
-      if (!thenRecommend) return { saved, rec: null };
+    mutationFn: async () => {
+      const path = teacher ? `/teacher/students/${studentId}/grades` : '/me/grades';
+      const saved = await api<Grade[]>(path, { method: 'PUT', body: { grades: payload() } });
+      await qc.invalidateQueries({ queryKey: teacher ? ['student', studentId] : ['me', 'grades'] });
+      return saved;
+    },
+  });
+  const recommend = useMutation({
+    mutationFn: async () => {
       const rec = await api<RecommendationDetail>('/me/recommendations', { method: 'POST' });
       qc.setQueryData(['me', 'recommendations', rec.id], rec);
       await qc.invalidateQueries({ queryKey: ['me', 'recommendations'], exact: true });
-      return { saved, rec };
+      return rec;
     },
-    onSuccess: ({ rec }) => rec && navigate(`/hasil/${rec.id}`),
+    onSuccess: (rec) => navigate(`/hasil/${rec.id}`),
   });
 
   const filled = payload().length;
+  const anyVerified = semesters.some((s) => s.status === 'verified');
 
   return (
     <>
-      <PageHeader title="Nilai rapor">
-        Isi nilai akhir (0–100) tiap mapel per semester. Kosongkan bila tidak ada. Kolom abu-abu = mapel tidak diajarkan di semester itu.
-      </PageHeader>
+      {rejected.map((s) => (
+        <div key={s.semester} className="alert alert-error">
+          <strong>Semester {s.semester} ditolak{s.reviewerName ? ` oleh ${s.reviewerName}` : ''}:</strong> {s.rejectReason}
+          {!teacher && <div className="small">Perbaiki nilainya lalu simpan untuk mengirim ulang.</div>}
+        </div>
+      ))}
 
       <label className="toggle card">
         <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
         <span>
-          <strong>Rapor saya merinci nilai Konsentrasi Keahlian per elemen</strong>
+          <strong>{teacher ? 'Rapor' : 'Rapor saya'} merinci nilai Konsentrasi Keahlian per elemen</strong>
           <span className="muted small"> (Front Office, Housekeeping, F&amp;B Service, …). Hasil lebih akurat bila dirinci.</span>
         </span>
       </label>
@@ -83,6 +113,16 @@ function GradesForm({ subjects, initial }: { subjects: Subject[]; initial: Grade
               <th rowSpan={2}>Rata-rata</th>
             </tr>
             <tr>{SEMESTERS.map((n) => <th key={n} className="sem">Sem {n}</th>)}</tr>
+            {semesters.length > 0 && (
+              <tr className="sem-status">
+                <th className="col-subject muted small">Status</th>
+                {SEMESTERS.map((n) => {
+                  const st = statusOf.get(n);
+                  return <th key={n}>{st && <StatusBadge status={st.status} short />}</th>;
+                })}
+                <th />
+              </tr>
+            )}
           </thead>
           <tbody>
             {groups.map(([group, list]) => (
@@ -121,16 +161,77 @@ function GradesForm({ subjects, initial }: { subjects: Subject[]; initial: Grade
       </div>
 
       {invalid && <div className="alert alert-error">Ada nilai yang tidak valid (harus angka 0–100).</div>}
-      <ErrorBox error={save.error} />
-      {save.isSuccess && !save.data.rec && <Notice>{save.data.saved.length} nilai tersimpan.</Notice>}
+      <ErrorBox error={save.error ?? recommend.error} />
+      {save.isSuccess && (
+        <Notice>
+          {save.data.length} nilai tersimpan.{' '}
+          {teacher ? 'Semester yang Anda ubah langsung terverifikasi.' : 'Semester yang berubah menunggu verifikasi guru.'}
+        </Notice>
+      )}
 
       <div className="row sticky-actions">
         <span className="muted small">{filled} nilai terisi</span>
-        <button className="btn" disabled={invalid || save.isPending} onClick={() => save.mutate(false)}>Simpan</button>
-        <button className="btn btn-primary" disabled={invalid || !filled || save.isPending} onClick={() => save.mutate(true)}>
-          Simpan &amp; lihat rekomendasi
+        <button className={teacher ? 'btn btn-primary' : 'btn'} disabled={invalid || save.isPending} onClick={() => save.mutate()}>
+          {teacher ? 'Simpan (langsung terverifikasi)' : 'Simpan & kirim untuk verifikasi'}
         </button>
+        {!teacher && (
+          <button className="btn btn-primary" disabled={!anyVerified || recommend.isPending} onClick={() => recommend.mutate()}
+            title={anyVerified ? undefined : 'Belum ada semester terverifikasi'}>
+            Lihat rekomendasi
+          </button>
+        )}
       </div>
+
+      {teacher && <SemesterReview studentId={studentId} semesters={semesters} />}
     </>
+  );
+}
+
+/** Teacher: verify or reject each semester the student submitted. */
+function SemesterReview({ studentId, semesters }: { studentId: number; semesters: GradeSemester[] }) {
+  const qc = useQueryClient();
+  const review = useMutation({
+    mutationFn: ({ semester, reason }: { semester: number; reason?: string }) =>
+      api(`/teacher/students/${studentId}/grades/${semester}/${reason ? 'reject' : 'verify'}`, { method: 'POST', body: reason ? { reason } : undefined }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['student', studentId] });
+      qc.invalidateQueries({ queryKey: ['reviews'] });
+    },
+  });
+  return (
+    <section className="card stack">
+      <h2>Verifikasi per semester</h2>
+      {!semesters.length ? <p className="muted">Belum ada nilai.</p> : (
+        <div className="table-wrap">
+          <table className="data">
+            <thead><tr><th>Semester</th><th>Status</th><th>Keterangan</th><th /></tr></thead>
+            <tbody>
+              {semesters.map((s) => (
+                <tr key={s.semester}>
+                  <td>Semester {s.semester}</td>
+                  <td><StatusBadge status={s.status} /></td>
+                  <td className="small">
+                    {s.status === 'pending' ? <span className="muted">Dikirim {formatDate(s.submittedAt)}</span> : (
+                      <>
+                        {s.reviewerName && <span className="muted">{s.reviewerName}{s.reviewedAt && ` · ${formatDate(s.reviewedAt)}`}</span>}
+                        {s.rejectReason && <div className="reject-reason">{s.rejectReason}</div>}
+                      </>
+                    )}
+                  </td>
+                  <td className="num">
+                    {s.status !== 'verified' && (
+                      <ReviewActions busy={review.isPending}
+                        onVerify={() => review.mutate({ semester: s.semester })}
+                        onReject={(reason) => review.mutate({ semester: s.semester, reason })} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ErrorBox error={review.error} />
+    </section>
   );
 }

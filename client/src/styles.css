@@ -366,3 +366,17 @@ table.compact td { padding: .35rem .5rem; }
 .mapping-head { justify-content: flex-start; }
 .mapping-actions { margin-left: auto; }
 .mapping p { margin: 0; }
+
+/* Verification (phase 3) */
+.status { white-space: nowrap; }
+.status-pending { background: var(--warn-soft); color: var(--warn); }
+.status-verified { background: var(--ok-soft); color: var(--ok); }
+.status-rejected { background: var(--danger-soft); color: var(--danger); }
+table.grades tr.sem-status th { padding-top: .2rem; padding-bottom: .4rem; font-weight: 400; }
+table.grades tr.sem-status .chip { font-size: .62rem; padding: .08rem .4rem; }
+.reject-reason { color: var(--danger); }
+.reject-form { flex-wrap: wrap; justify-content: flex-end; }
+.reject-form input { min-width: 12rem; flex: 1; }
+.review-actions { justify-content: flex-end; flex-wrap: nowrap; }
+.achievement-head { justify-content: space-between; align-items: flex-start; }
+.achievement p { margin: 0; }

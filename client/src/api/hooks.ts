@@ -1,9 +1,12 @@
 import type {
+  Achievement,
   Assessment,
   AssessmentItem,
   Career,
   Grade,
+  GradeSemester,
   Recommendation,
+  ReviewQueue,
   RecommendationDetail,
   Student,
   Subject,
@@ -44,11 +47,24 @@ export const useStudentAssessments = (id: number) =>
 export const useStudentMappings = (id: number) =>
   useQuery({ queryKey: ['student', id, 'mappings'], queryFn: () => api<TalentMapping[]>(`/teacher/students/${id}/talent-mappings`) });
 
+export const useStudentGrades = (id: number) =>
+  useQuery({ queryKey: ['student', id, 'grades'], queryFn: () => api<Grade[]>(`/teacher/students/${id}/grades`) });
+export const useStudentSemesters = (id: number) =>
+  useQuery({ queryKey: ['student', id, 'grades', 'semesters'], queryFn: () => api<GradeSemester[]>(`/teacher/students/${id}/grades/semesters`) });
+export const useStudentAchievements = (id: number) =>
+  useQuery({ queryKey: ['student', id, 'achievements'], queryFn: () => api<Achievement[]>(`/teacher/students/${id}/achievements`) });
+
+/** Everything waiting for verification. */
+export const useReviews = () => useQuery({ queryKey: ['reviews'], queryFn: () => api<ReviewQueue>('/teacher/reviews') });
+
 export const useMyAssessments = () => useQuery({ queryKey: ['me', 'assessments'], queryFn: () => api<Assessment[]>('/me/assessments') });
 export const useMyMappings = () => useQuery({ queryKey: ['me', 'mappings'], queryFn: () => api<TalentMapping[]>('/me/talent-mappings') });
 
 export const useProfile = () => useQuery({ queryKey: ['me', 'profile'], queryFn: () => api<Student>('/me/profile') });
 export const useGrades = () => useQuery({ queryKey: ['me', 'grades'], queryFn: () => api<Grade[]>('/me/grades') });
+export const useMySemesters = () =>
+  useQuery({ queryKey: ['me', 'grades', 'semesters'], queryFn: () => api<GradeSemester[]>('/me/grades/semesters') });
+export const useMyAchievements = () => useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<Achievement[]>('/me/achievements') });
 export const useRecommendations = () =>
   useQuery({ queryKey: ['me', 'recommendations'], queryFn: () => api<Recommendation[]>('/me/recommendations') });
 export const useRecommendation = (id: number) =>

@@ -71,7 +71,7 @@ comp(k) = α·A + (1−α)·G   when both exist (α = assessment_weight)
 | Auth | `POST /auth/login` (email or NIS), `/auth/logout`, `GET /auth/me`, `POST /auth/password`. `/auth/register` is removed. While `must_change_password` is set, every other route returns 403. | all |
 | Admin | `/admin/teachers` CRUD + reset password · `/admin/abilities` (renamed) · `/admin/subjects`, `/admin/careers` · weights · `GET/PUT /admin/settings` · `/admin/schools` removed | admin |
 | Teacher | `/teacher/students` CRUD + reset password · per student: assessments, achievements, grades, talent mappings, recommendations · `GET /teacher/reviews` (pending grades and achievements) + verify/reject · `GET /teacher/dashboard` | teacher, admin |
-| Student | `GET /me/overview` (growth journey) · `GET /me/profile` (read-only) · `GET/PUT /me/grades/:semester` · `/me/achievements` (edit and delete only while not verified) · `GET /me/assessments`, `/me/talent-mappings` (without notes) · `/me/recommendations` | student |
+| Student | `GET /me/overview` (growth journey) · `GET /me/profile` (read-only) · `GET/PUT /me/grades` (full set; changed semesters go back to pending) + `GET /me/grades/semesters` · `/me/achievements` (students edit and delete their own; any edit sends the record back to pending) · `GET /me/assessments`, `/me/talent-mappings` (without notes) · `/me/recommendations` | student |
 | Catalog | `GET /assessment-items` added; `/schools` removed | public |
 
 ## Client

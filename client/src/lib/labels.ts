@@ -1,4 +1,6 @@
-import type { AbilityType, AssessmentKind, Department, Role, SubjectGroup, TalentInterest, User } from '@panca-talent/shared';
+import type {
+  AbilityType, AchievementField, AchievementLevel, AssessmentKind, Department, ReviewStatus, Role, SubjectGroup, TalentInterest, User,
+} from '@panca-talent/shared';
 
 export const departmentLabel: Record<Department, string> = {
   front_office: 'Front Office',
@@ -47,6 +49,25 @@ export const interestLabel: Record<TalentInterest, string> = {
   english: 'English for Hospitality',
   digital: 'Digital Hospitality',
   unidentified: 'Belum teridentifikasi',
+};
+
+export const reviewStatusLabel: Record<ReviewStatus, string> = { pending: 'Menunggu verifikasi', verified: 'Terverifikasi', rejected: 'Ditolak' };
+
+export const achievementFieldLabel: Record<AchievementField, string> = {
+  front_office: 'Front Office',
+  housekeeping: 'Housekeeping',
+  fnb: 'Food & Beverage',
+  academic: 'Akademik',
+  non_academic: 'Nonakademik',
+};
+
+export const achievementLevelLabel: Record<AchievementLevel, string> = {
+  school: 'Sekolah',
+  regency: 'Kabupaten/Kota',
+  province: 'Provinsi',
+  national: 'Nasional',
+  international: 'Internasional',
+  industry: 'Industri',
 };
 
 export const today = () => {

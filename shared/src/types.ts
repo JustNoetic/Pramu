@@ -1,6 +1,9 @@
 // API response types shared by client and server.
 import type {
   abilities,
+  AchievementField,
+  AchievementLevel,
+  ReviewStatus,
   AssessmentKind,
   assessmentItems,
   TalentInterest,
@@ -80,6 +83,31 @@ export type TalentMapping = {
   recommendation: string;
   teacherName: string | null;
   note?: string | null;
+};
+
+/** Review fields shared by verified records. */
+type Review = { status: ReviewStatus; rejectReason: string | null; reviewedAt: string | null; reviewerName: string | null };
+
+export type GradeSemester = Review & { semester: number; submittedAt: string };
+
+export type Achievement = Review & {
+  id: number;
+  studentId: number;
+  name: string;
+  field: AchievementField;
+  level: AchievementLevel;
+  result: string | null;
+  date: string | null;
+  evidenceUrl: string | null;
+  createdAt: string;
+};
+
+type StudentRef = { studentId: number; studentName: string; nis: string; className: string | null };
+
+/** Everything waiting for a teacher (GET /teacher/reviews). */
+export type ReviewQueue = {
+  grades: (StudentRef & { semester: number; submittedAt: string; count: number })[];
+  achievements: (Achievement & StudentRef)[];
 };
 
 export type ApiError = { error: string; code?: 'password_change_required'; issues?: { path?: string; message: string }[] };

@@ -25,6 +25,9 @@ export const subjectGroupEnum = pgEnum('subject_group', ['umum', 'kejuruan', 'ko
 export const departmentEnum = pgEnum('department', ['front_office', 'housekeeping', 'fnb_service', 'fnb_production', 'general']);
 export const abilityTypeEnum = pgEnum('ability_type', ['hard', 'soft']);
 export const assessmentKindEnum = pgEnum('assessment_kind', ['pancawaluya', 'kompetensi']);
+export const reviewStatusEnum = pgEnum('review_status', ['pending', 'verified', 'rejected']);
+export const achievementFieldEnum = pgEnum('achievement_field', ['front_office', 'housekeeping', 'fnb', 'academic', 'non_academic']);
+export const achievementLevelEnum = pgEnum('achievement_level', ['school', 'regency', 'province', 'national', 'international', 'industry']);
 export const talentInterestEnum = pgEnum('talent_interest', ['front_office', 'housekeeping', 'fnb', 'english', 'digital', 'unidentified']);
 
 export type Role = (typeof roleEnum.enumValues)[number];
@@ -34,6 +37,9 @@ export type Department = (typeof departmentEnum.enumValues)[number];
 export type AbilityType = (typeof abilityTypeEnum.enumValues)[number];
 export type AssessmentKind = (typeof assessmentKindEnum.enumValues)[number];
 export type TalentInterest = (typeof talentInterestEnum.enumValues)[number];
+export type ReviewStatus = (typeof reviewStatusEnum.enumValues)[number];
+export type AchievementField = (typeof achievementFieldEnum.enumValues)[number];
+export type AchievementLevel = (typeof achievementLevelEnum.enumValues)[number];
 
 const weight = () => real().notNull();
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -160,6 +166,45 @@ export const recommendationItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.recommendationId, t.careerId] })],
 );
+
+/**
+ * Teacher verification of a student's report grades, per semester. A semester's grades count for matching
+ * only while verified; any change by the student sends it back to pending.
+ */
+export const gradeSemesters = pgTable(
+  'grade_semesters',
+  {
+    studentId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+    semester: smallint().notNull(),
+    status: reviewStatusEnum().notNull().default('pending'),
+    submittedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    reviewedBy: integer().references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp({ withTimezone: true }),
+    rejectReason: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.studentId, t.semester] }),
+    check('grade_semesters_semester', sql`${t.semester} between 1 and 6`),
+  ],
+);
+
+/** Student-submitted (pending) or teacher-entered (verified) achievements. Verified ones give a matching bonus. */
+export const achievements = pgTable('achievements', {
+  id: serial().primaryKey(),
+  studentId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  field: achievementFieldEnum().notNull(),
+  level: achievementLevelEnum().notNull(),
+  result: text(),
+  date: date({ mode: 'string' }),
+  evidenceUrl: text(),
+  status: reviewStatusEnum().notNull().default('pending'),
+  submittedBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  reviewedBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: timestamp({ withTimezone: true }),
+  rejectReason: text(),
+  createdAt: createdAt(),
+});
 
 // Assessment lists from the school (Pancawaluya indicators, Kompetensi skills). Seed data, no editing UI.
 export const assessmentItems = pgTable('assessment_items', {

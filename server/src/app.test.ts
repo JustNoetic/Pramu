@@ -1,7 +1,7 @@
 import { subjects, users } from '@panca-talent/shared/schema';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { adminClient, client as makeClient, createUser, loginAs, PASSWORD, setup, studentClient, type TestDb } from './test/http';
+import { adminClient, client as makeClient, createUser, loginAs, PASSWORD, setup, studentClient, teacherClient, type TestDb } from './test/http';
 
 let app: Awaited<ReturnType<typeof setup>>['app'];
 let db: TestDb;
@@ -128,6 +128,13 @@ describe('student flow', () => {
     // PUT replaces the full set
     expect((await api('PUT', '/me/grades', { grades: grades.slice(0, 2) })).body).toHaveLength(2);
     await api('PUT', '/me/grades', { grades });
+
+    // Unverified grades don't count
+    expect((await api('POST', '/me/recommendations')).body.error).toContain('belum diverifikasi');
+    const teacher = await teacherClient(app, db, 'wali@example.com');
+    for (const semester of [1, 2, 3, 4]) {
+      expect((await teacher('POST', `/teacher/students/${api.id}/grades/${semester}/verify`)).status).toBe(204);
+    }
 
     const rec = await api('POST', '/me/recommendations');
     expect(rec.status).toBe(201);

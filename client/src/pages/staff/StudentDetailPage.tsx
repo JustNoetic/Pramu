@@ -1,15 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Assessment, AssessmentInput, AssessmentItem, AssessmentKind, TalentMapping, TalentMappingInput } from '@panca-talent/shared';
+import type {
+  Achievement, AchievementInput, Assessment, AssessmentInput, AssessmentItem, AssessmentKind, TalentMapping, TalentMappingInput,
+} from '@panca-talent/shared';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
-import { useAssessmentItems, useStudent, useStudentAssessments, useStudentMappings } from '../../api/hooks';
+import {
+  useAssessmentItems, useStudent, useStudentAchievements, useStudentAssessments, useStudentGrades, useStudentMappings, useStudentSemesters, useSubjects,
+} from '../../api/hooks';
+import { AchievementForm, AchievementList } from '../../components/achievements';
+import { ReviewActions } from '../../components/review';
 import { AssessmentForm, AssessmentHistory, AssessmentProfile } from '../../components/assessment';
 import { TalentMappingForm, TalentMappingList } from '../../components/talentMapping';
 import { ErrorBox, Loading, PageHeader } from '../../components/ui';
 import { genderLabel, interestLabel } from '../../lib/labels';
+import { GradesForm } from '../GradesPage';
 
-const tabs = [['ringkasan', 'Ringkasan'], ['pancawaluya', 'Pancawaluya'], ['kompetensi', 'Kompetensi'], ['mapping', 'Talent Mapping']] as const;
+const tabs = [
+  ['ringkasan', 'Ringkasan'], ['pancawaluya', 'Pancawaluya'], ['kompetensi', 'Kompetensi'], ['nilai', 'Nilai Rapor'], ['prestasi', 'Prestasi'],
+  ['mapping', 'Talent Mapping'],
+] as const;
 type Tab = (typeof tabs)[number][0];
 
 export function StudentDetailPage() {
@@ -37,10 +47,11 @@ export function StudentDetailPage() {
         ))}
       </div>
 
-      {items.isPending || assessments.isPending || mappings.isPending ? <Loading /> : items.error || assessments.error || mappings.error ? (
+      {tab === 'nilai' ? <GradesTab studentId={id} /> : tab === 'prestasi' ? <AchievementsTab studentId={id} /> :
+        items.isPending || assessments.isPending || mappings.isPending ? <Loading /> : items.error || assessments.error || mappings.error ? (
         <ErrorBox error={items.error ?? assessments.error ?? mappings.error} />
       ) : tab === 'ringkasan' ? (
-        <Summary items={items.data} assessments={assessments.data} mappings={mappings.data} onOpen={(t) => setParams({ tab: t }, { replace: true })} />
+        <Summary studentId={id} items={items.data} assessments={assessments.data} mappings={mappings.data} onOpen={(t) => setParams({ tab: t }, { replace: true })} />
       ) : tab === 'mapping' ? (
         <MappingTab studentId={id} mappings={mappings.data} />
       ) : (
@@ -50,7 +61,8 @@ export function StudentDetailPage() {
   );
 }
 
-function Summary({ items, assessments, mappings, onOpen }: {
+function Summary({ studentId, items, assessments, mappings, onOpen }: {
+  studentId: number;
   items: AssessmentItem[];
   assessments: Assessment[];
   mappings: TalentMapping[];
@@ -58,6 +70,10 @@ function Summary({ items, assessments, mappings, onOpen }: {
 }) {
   const count = (kind: AssessmentKind) => assessments.filter((a) => a.kind === kind).length;
   const latest = mappings[0];
+  const semesters = useStudentSemesters(studentId).data ?? [];
+  const achievements = useStudentAchievements(studentId).data ?? [];
+  const pendingSemesters = semesters.filter((s) => s.status === 'pending').map((s) => s.semester);
+  const pendingAchievements = achievements.filter((a) => a.status === 'pending').length;
   return (
     <div className="grid-2 summary">
       <section className="card stack">
@@ -79,6 +95,21 @@ function Summary({ items, assessments, mappings, onOpen }: {
           </>
         ) : <p className="muted">Belum ada pemetaan.</p>}
         <button className="btn btn-small" onClick={() => onOpen('mapping')}>Kelola pemetaan →</button>
+      </section>
+      <section className="card stack">
+        <h2>Nilai &amp; prestasi</h2>
+        <p>
+          {semesters.filter((s) => s.status === 'verified').length} semester terverifikasi
+          {pendingSemesters.length > 0 && <> · <strong>menunggu: semester {pendingSemesters.join(', ')}</strong></>}
+        </p>
+        <p>
+          {achievements.filter((a) => a.status === 'verified').length} prestasi terverifikasi
+          {pendingAchievements > 0 && <> · <strong>{pendingAchievements} menunggu</strong></>}
+        </p>
+        <span className="row">
+          <button className="btn btn-small" onClick={() => onOpen('nilai')}>Nilai rapor →</button>
+          <button className="btn btn-small" onClick={() => onOpen('prestasi')}>Prestasi →</button>
+        </span>
       </section>
     </div>
   );
@@ -154,6 +185,63 @@ function MappingTab({ studentId, mappings }: { studentId: number; mappings: Tale
       <div className="row"><button className="btn btn-primary" onClick={() => open('new')}>+ Tambah pemetaan</button></div>
       <ErrorBox error={remove.error} />
       <TalentMappingList mappings={mappings} onEdit={open} onDelete={(m) => remove.mutate(m)} busy={remove.isPending} />
+    </>
+  );
+}
+
+function GradesTab({ studentId }: { studentId: number }) {
+  const subjects = useSubjects();
+  const grades = useStudentGrades(studentId);
+  const semesters = useStudentSemesters(studentId);
+  if (subjects.isPending || grades.isPending || semesters.isPending) return <Loading />;
+  if (!subjects.data || !grades.data || !semesters.data) return <ErrorBox error={subjects.error ?? grades.error ?? semesters.error} />;
+  return <GradesForm subjects={subjects.data} initial={grades.data} semesters={semesters.data} studentId={studentId} />;
+}
+
+function AchievementsTab({ studentId }: { studentId: number }) {
+  const list = useStudentAchievements(studentId);
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<Achievement | 'new' | null>(null);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['student', studentId] });
+    qc.invalidateQueries({ queryKey: ['reviews'] });
+  };
+
+  const save = useMutation({
+    mutationFn: (body: AchievementInput) =>
+      editing && editing !== 'new'
+        ? api(`/teacher/achievements/${editing.id}`, { method: 'PUT', body })
+        : api(`/teacher/students/${studentId}/achievements`, { method: 'POST', body }),
+    onSuccess: () => {
+      refresh();
+      setEditing(null);
+    },
+  });
+  const remove = useMutation({ mutationFn: (a: Achievement) => api(`/teacher/achievements/${a.id}`, { method: 'DELETE' }), onSuccess: refresh });
+  const review = useMutation({
+    mutationFn: ({ a, reason }: { a: Achievement; reason?: string }) =>
+      api(`/teacher/achievements/${a.id}/${reason ? 'reject' : 'verify'}`, { method: 'POST', body: reason ? { reason } : undefined }),
+    onSuccess: refresh,
+  });
+  const open = (next: Achievement | 'new') => {
+    save.reset();
+    setEditing(next);
+  };
+
+  if (editing) {
+    return <AchievementForm initial={editing === 'new' ? undefined : editing} note="Prestasi yang diisi atau diubah guru langsung terverifikasi."
+      pending={save.isPending} error={save.error} onSubmit={(b) => save.mutate(b)} onCancel={() => setEditing(null)} />;
+  }
+  return (
+    <>
+      <div className="row"><button className="btn btn-primary" onClick={() => open('new')}>+ Tambah prestasi</button></div>
+      <ErrorBox error={remove.error ?? review.error} />
+      {list.isPending ? <Loading /> : !list.data ? <ErrorBox error={list.error} /> : (
+        <AchievementList achievements={list.data} onEdit={open} onDelete={(a) => remove.mutate(a)} busy={remove.isPending || review.isPending}
+          actions={(a) => a.status !== 'verified' && (
+            <ReviewActions busy={review.isPending} onVerify={() => review.mutate({ a })} onReject={(reason) => review.mutate({ a, reason })} />
+          )} />
+      )}
     </>
   );
 }

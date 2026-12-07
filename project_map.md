@@ -21,9 +21,11 @@ Prinsip: route tipis · matching = fungsi murni tanpa DB · tanpa layer reposito
 /client          React app (React Router, TanStack Query, CSS biasa: src/styles.css)
   tema           ivory/navy/emas; Cormorant Garamond (judul) + Inter (isi), self-host via @fontsource
   public/images  foto landing & auth (hero-lobby, auth-suite, dept-*.webp); tanpa foto → gradien
-  src/pages      LoginPage, ChangePasswordPage, ProfilePage, GradesPage, ResultsPage, ResultDetailPage, admin/*, staff/accounts
+  src/pages      LoginPage, ChangePasswordPage, ProfilePage, AssessmentPage, GradesPage (GradesForm dipakai guru juga), AchievementsPage,
+                 ResultsPage, ResultDetailPage, admin/*, staff/accounts, staff/StudentDetailPage (tab), staff/ReviewsPage (antrean verifikasi)
   src/api        client.ts (fetch wrapper, ApiRequestError) + hooks.ts (query hooks)
-  src/components Layout (nav per role, RequireRole), ui (ErrorBox, Field, Meter, …)
+  src/components Layout (nav per role, RequireRole), ui (ErrorBox, Field, Meter, …), assessment, talentMapping,
+                 review (StatusBadge, ReviewActions), achievements (list + form)
   src/lib        labels.ts (label Indonesia untuk enum)
 /server
   src/routes     Hono routes (validasi + panggil query/matching); accounts.ts = akun guru & siswa
@@ -98,6 +100,9 @@ Enum:
 - `ability_type`: hard | soft
 - `assessment_kind`: pancawaluya | kompetensi
 - `talent_interest`: front_office | housekeeping | fnb | english | digital | unidentified
+- `review_status`: pending | verified | rejected
+- `achievement_field`: front_office | housekeeping | fnb | academic | non_academic
+- `achievement_level`: school | regency | province | national | international | industry
 
 | Tabel | Kolom | Catatan |
 |---|---|---|
@@ -113,6 +118,8 @@ Enum:
 | `item_abilities` | item_id FK, ability_id FK, weight 0–1 | PK gabungan; dipakai matching v2 (fase 4) |
 | `assessments` | id, student_id FK, teacher_id FK? (set null), kind, date, note?, created_at | satu form per siswa; `note` tidak dikirim ke siswa |
 | `assessment_scores` | assessment_id FK, item_id FK, score 1–4, evidence_url? | PK gabungan; item harus sejenis dengan asesmen (dicek di route) |
+| `grade_semesters` | student_id FK, semester 1–6, status, submitted_at, reviewed_by FK? (set null), reviewed_at?, reject_reason? | PK(student, semester); status per semester, nilai tetap di `grades` |
+| `achievements` | id, student_id FK, name, field, level, result?, date?, evidence_url?, status, submitted_by FK?, reviewed_by FK?, reviewed_at?, reject_reason?, created_at | prestasi |
 | `talent_mappings` | id, student_id FK, teacher_id FK?, date, interest, potential, recommendation, note?, created_at | display only, tidak dipakai matching |
 | `recommendations` | id, student_id FK, algo_version, created_at | snapshot |
 | `recommendation_items` | recommendation_id FK, career_id FK, rank, score, breakdown JSONB | |
@@ -128,13 +135,17 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 | GET | /auth/me · POST /auth/password | login (juga saat wajib ganti sandi) |
 | GET | /me/profile (read-only), /me/assessments[?kind], /me/talent-mappings (tanpa `note`) | student |
 | GET | /subjects, /careers, /careers/:id, /assessment-items | publik |
-| GET/PUT | /me/grades (PUT = ganti seluruh set; semester dicek vs kelas mapel) | student |
+| GET/PUT | /me/grades (PUT = ganti seluruh set; semester dicek vs kelas mapel; semester yang berubah → pending) · GET /me/grades/semesters | student |
+| GET/POST/PUT/DELETE | /me/achievements[/:id] (milik sendiri; tiap ubah → pending lagi) | student |
 | POST/GET | /me/recommendations, /me/recommendations/:id | student |
 | CRUD | /admin/subjects, /admin/abilities, /admin/careers (GET, GET/:id, POST, PATCH/:id, DELETE/:id) | admin |
 | GET/POST/PATCH/DELETE | /admin/teachers[/:id] + POST /:id/reset-password | admin |
 | GET/POST/PATCH/DELETE | /teacher/students[/:id] + POST /:id/reset-password | teacher, admin |
 | GET/POST | /teacher/students/:id/assessments[?kind] · GET/PUT/DELETE /teacher/assessments/:id (PUT = ganti tanggal, catatan, seluruh skor) | teacher, admin |
 | GET/POST | /teacher/students/:id/talent-mappings · PUT/DELETE /teacher/talent-mappings/:id | teacher, admin |
+| GET/PUT | /teacher/students/:id/grades (PUT oleh guru = langsung terverifikasi) · GET .../grades/semesters · POST .../grades/:semester/verify, /reject `{reason}` | teacher, admin |
+| GET/POST | /teacher/students/:id/achievements (POST = terverifikasi) · PUT/DELETE /teacher/achievements/:id · POST /:id/verify, /:id/reject `{reason}` | teacher, admin |
+| GET | /teacher/reviews (semester nilai & prestasi berstatus pending, terlama dulu) | teacher, admin |
 | GET/PUT/DELETE | /admin/weights/subjects[/:subjectId/:abilityId], /admin/weights/careers[/:careerId/:abilityId] (PUT = upsert) | admin |
 
 - Sesi: JWT HS256 di cookie `token` (httpOnly, SameSite=Lax, 7 hari). `requireAuth(roles?)` → 401/403; user & role dibaca dari DB tiap request (akun terhapus → 401 + cookie dihapus).
@@ -142,6 +153,7 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 - Error constraint DB → 409 (duplikat / masih dipakai) atau 400 (rujukan/validasi), dipetakan di `app.onError`.
 - Mapel hanya 1 tingkat sub-mapel (dicek di /admin/subjects).
 - Error: `{ error, issues? }`, pesan Bahasa Indonesia.
+- Verifikasi: rekomendasi hanya memakai nilai di semester `verified`. Status semester berubah hanya bila isi (mapel, nilai) semester itu berubah; semester yang dikosongkan kehilangan baris statusnya.
 - App = `createApp({ db, jwtSecret, secureCookie })` → test pakai PGlite (`server/src/test/db.ts`).
 - `breakdown` disimpan beserta kode & nama kompetensi (snapshot).
 
@@ -161,7 +173,8 @@ Relasi: users 1–1 student_profiles · student 1–N grades/recommendations · 
 - [x] Halaman client: masuk, profil, nilai rapor, hasil, admin (CRUD + bobot)
 - [x] Fase 1 Panca Talent: rename, hapus sekolah, peran guru, login NIS, ganti sandi wajib, akun guru/siswa
 - [x] Fase 2: asesmen Pancawaluya & Kompetensi (satu form per siswa), talent mapping, tampilan siswa
-- [ ] Fase 3–5: verifikasi nilai & prestasi, matching v2, dasbor
+- [x] Fase 3: verifikasi nilai (per semester) & prestasi, antrean verifikasi guru
+- [ ] Fase 4–5: matching v2, dasbor
 
 ## Keputusan terbuka
 - Rapor konsentrasi: satu nilai atau per elemen? (skema mendukung keduanya via `parent_id`; satu nilai saja → ranking antar departemen nyaris tidak terbedakan)

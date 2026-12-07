@@ -2,7 +2,7 @@
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import id from 'zod/v4/locales/id.js';
-import { abilities, assessmentKindEnum, careerAbilities, careers, grades, studentProfiles, subjectAbilities, subjects, talentInterestEnum } from './schema';
+import { abilities, achievementFieldEnum, achievementLevelEnum, assessmentKindEnum, careerAbilities, careers, grades, studentProfiles, subjectAbilities, subjects, talentInterestEnum } from './schema';
 
 z.config(id()); // default Zod messages in Bahasa Indonesia (client & server)
 
@@ -55,11 +55,22 @@ export const assessmentSchema = z.object({
 
 export const talentMappingSchema = z.object({
   date: isoDate,
-  interest: z.enum(talentInterestEnum.enumValues),
+  interest: z.enum(talentInterestEnum.enumValues, 'Pilih minat utama'),
   potential: z.string().trim().min(1, 'Potensi wajib diisi').max(500),
   recommendation: z.string().trim().min(1, 'Rekomendasi wajib diisi').max(2000),
   note: optionalText(2000),
 });
+
+export const achievementSchema = z.object({
+  name: z.string().trim().min(1, 'Nama prestasi wajib diisi').max(200),
+  field: z.enum(achievementFieldEnum.enumValues, 'Pilih bidang prestasi'),
+  level: z.enum(achievementLevelEnum.enumValues, 'Pilih tingkat prestasi'),
+  result: optionalText(120),
+  date: z.union([z.literal(''), isoDate]).nullish().transform((v) => v || null),
+  evidenceUrl: z.union([z.literal(''), z.url('Tautan bukti tidak valid')]).nullish().transform((v) => v || null),
+});
+
+export const rejectSchema = z.object({ reason: z.string().trim().min(1, 'Alasan penolakan wajib diisi').max(500) });
 
 export const gradeSchema = createInsertSchema(grades, {
   semester: (s) => s.int().min(1).max(6),
@@ -86,6 +97,7 @@ export const careerSchema = createInsertSchema(careers, {
 export const subjectWeightSchema = createInsertSchema(subjectAbilities, { weight: unit });
 export const careerWeightSchema = createInsertSchema(careerAbilities, { weight: unit, minLevel: unit });
 
+export type AchievementInput = z.infer<typeof achievementSchema>;
 export type AssessmentInput = z.infer<typeof assessmentSchema>;
 export type TalentMappingInput = z.infer<typeof talentMappingSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout, RequireRole } from './components/Layout';
 import { AdminAbilities, AdminCareers, AdminSubjects } from './pages/admin/resources';
 import { WeightsPage } from './pages/admin/WeightsPage';
+import { AchievementsPage } from './pages/AchievementsPage';
 import { AssessmentPage } from './pages/AssessmentPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { GradesPage } from './pages/GradesPage';
@@ -12,6 +13,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ResultDetailPage } from './pages/ResultDetailPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { AdminTeachers, TeacherStudents } from './pages/staff/accounts';
+import { ReviewsPage } from './pages/staff/ReviewsPage';
 import { StudentDetailPage } from './pages/staff/StudentDetailPage';
 
 const student = (el: ReactNode) => <RequireRole role="student">{el}</RequireRole>;
@@ -29,6 +31,7 @@ export function App() {
         <Route path="profil" element={student(<ProfilePage />)} />
         <Route path="asesmen" element={student(<AssessmentPage />)} />
         <Route path="nilai" element={student(<GradesPage />)} />
+        <Route path="prestasi" element={student(<AchievementsPage />)} />
         <Route path="hasil" element={student(<ResultsPage />)} />
         <Route path="hasil/:id" element={student(<ResultDetailPage />)} />
 
@@ -36,6 +39,7 @@ export function App() {
           <Route index element={<Navigate to="siswa" replace />} />
           <Route path="siswa" element={staff(<TeacherStudents />)} />
           <Route path="siswa/:id" element={staff(<StudentDetailPage />)} />
+          <Route path="verifikasi" element={staff(<ReviewsPage />)} />
         </Route>
 
         <Route path="admin">

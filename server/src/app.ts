@@ -3,11 +3,12 @@ import type { AppConfig, AppEnv } from './env';
 import { requireAuth } from './lib/auth';
 import { dbErrorResponse } from './lib/db-errors';
 import { students } from './routes/accounts';
+import { myAchievements, teacherAchievements } from './routes/achievements';
 import { admin } from './routes/admin';
 import { myAssessments, teacherAssessments } from './routes/assessments';
 import { auth } from './routes/auth';
 import { catalog } from './routes/catalog';
-import { grades } from './routes/grades';
+import { grades, teacherGrades } from './routes/grades';
 import { profile } from './routes/profile';
 import { recommendations } from './routes/recommendations';
 
@@ -16,13 +17,16 @@ const me = new Hono<AppEnv>()
   .route('/profile', profile)
   .route('/grades', grades)
   .route('/recommendations', recommendations)
+  .route('/achievements', myAchievements)
   .route('/', myAssessments);
 
 /** Teacher area; admins may use it too. */
 const teacher = new Hono<AppEnv>()
   .use(requireAuth(['teacher', 'admin']))
   .route('/students', students)
-  .route('/', teacherAssessments);
+  .route('/', teacherAssessments)
+  .route('/', teacherGrades)
+  .route('/', teacherAchievements);
 
 export function createApp(config: AppConfig) {
   return new Hono<AppEnv>()

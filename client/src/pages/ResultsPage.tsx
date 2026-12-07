@@ -13,7 +13,7 @@ export function ResultsPage() {
       <>
         <PageHeader title="Hasil rekomendasi" />
         <div className="card empty">
-          <p>Belum ada hasil. Isi nilai rapor dulu, lalu hitung rekomendasi.</p>
+          <p>Belum ada hasil. Isi nilai rapor dan tunggu verifikasi guru, lalu hitung rekomendasi.</p>
           <Link to="/nilai" className="btn btn-primary">Isi nilai rapor</Link>
         </div>
       </>

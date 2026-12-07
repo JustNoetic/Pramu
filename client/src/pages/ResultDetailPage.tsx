@@ -35,7 +35,7 @@ export function ResultDetailPage() {
       </section>
 
       <p className="muted small footnote">
-        Skor = kecocokan kemampuanmu (dari nilai mapel) dengan kebutuhan jabatan, dikurangi bila ada kemampuan di bawah syarat minimum.
+        Skor = kecocokan kemampuanmu (dari nilai mapel semester yang sudah diverifikasi guru) dengan kebutuhan jabatan, dikurangi bila ada kemampuan di bawah syarat minimum.
         Versi algoritma: {rec.data.algoVersion}.
       </p>
     </>

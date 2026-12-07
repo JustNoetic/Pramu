@@ -2,6 +2,7 @@ import {
   abilities,
   careerAbilities,
   careers,
+  gradeSemesters,
   grades,
   recommendationItems,
   recommendations as recTable,
@@ -41,13 +42,20 @@ export const recommendations = new Hono<AppEnv>()
     const { db } = c.var;
     const studentId = c.var.user.id;
     const [gradeRows, subjectRows, subjectWeights, careerWeights, abilityRows] = await Promise.all([
-      db.select().from(grades).where(eq(grades.studentId, studentId)),
+      // Only semesters a teacher has verified count.
+      db.select({ subjectId: grades.subjectId, semester: grades.semester, score: grades.score })
+        .from(grades)
+        .innerJoin(gradeSemesters, and(eq(gradeSemesters.studentId, grades.studentId), eq(gradeSemesters.semester, grades.semester)))
+        .where(and(eq(grades.studentId, studentId), eq(gradeSemesters.status, 'verified'))),
       db.select({ id: subjects.id, parentId: subjects.parentId }).from(subjects),
       db.select().from(subjectAbilities),
       db.select().from(careerAbilities),
       db.select({ id: abilities.id, code: abilities.code, name: abilities.name }).from(abilities),
     ]);
-    if (!gradeRows.length) return c.json({ error: 'Isi nilai rapor terlebih dahulu' }, 400);
+    if (!gradeRows.length) {
+      const [any] = await db.select({ id: grades.id }).from(grades).where(eq(grades.studentId, studentId)).limit(1);
+      return c.json({ error: any ? 'Nilai rapor belum diverifikasi guru' : 'Isi nilai rapor terlebih dahulu' }, 400);
+    }
 
     const matches = matchCareers({ grades: gradeRows, subjects: subjectRows, subjectAbilities: subjectWeights, careerAbilities: careerWeights });
     const ability = new Map(abilityRows.map((k) => [k.id, k]));
