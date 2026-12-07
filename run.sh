@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# PANCA TALENT: pasang dependensi, siapkan database, jalankan API + client. Butuh Node.js 22.12+.
+# PANCA TALENT: pasang dependensi, siapkan database PostgreSQL, jalankan API + client. Butuh Node.js 22.12+ & PostgreSQL.
 cd "$(dirname "$0")" || exit 1
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js belum terpasang. Unduh versi LTS di https://nodejs.org lalu jalankan ulang."

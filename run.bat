@@ -1,5 +1,5 @@
 @echo off
-rem PANCA TALENT: pasang dependensi, siapkan database, jalankan API + client. Butuh Node.js 22.12+.
+rem PANCA TALENT: pasang dependensi, siapkan database PostgreSQL, jalankan API + client. Butuh Node.js 22.12+ & PostgreSQL.
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (

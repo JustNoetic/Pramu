@@ -1,5 +1,5 @@
-// One-command local run: check Node, install deps, create server/.env, migrate + seed, start API + client.
-// Uses only Node built-ins so it works before `npm install`. Entry points: run.bat, run.sh, `npm start`.
+// One-command local run: check Node, install deps, create server/.env, verify PostgreSQL, migrate + seed, start API + client.
+// Uses only Node built-ins until after `npm install`. Entry points: run.bat, run.sh, `npm start`.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -42,18 +42,92 @@ if (!existsSync(installedLock) || mtime(join(root, 'package-lock.json')) > mtime
 // 3. server/.env
 const envPath = join(root, 'server', '.env');
 if (!existsSync(envPath)) {
-  step('Membuat server/.env (PGlite lokal, JWT_SECRET acak)…');
+  step('Membuat server/.env (PostgreSQL lokal, JWT_SECRET acak)…');
   const example = readFileSync(join(root, 'server', '.env.example'), 'utf8');
   writeFileSync(envPath, example.replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(32).toString('hex')}`));
 }
 
-// 4. Database
+process.loadEnvFile(envPath);
+const databaseUrl = process.env.DATABASE_URL?.trim();
+if (!databaseUrl) {
+  fail(
+    'DATABASE_URL belum diatur di server/.env.\n' +
+    'Isi koneksi PostgreSQL Anda (contoh: DATABASE_URL=postgres://postgres:postgres@localhost:5432/panca_talent), lalu jalankan ulang.'
+  );
+}
+
+// 4. Verify PostgreSQL connection (auto-create database if missing)
+async function ensurePostgres(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    fail('Format DATABASE_URL di server/.env tidak valid. Contoh: postgres://postgres:postgres@localhost:5432/panca_talent');
+  }
+
+  const host = parsed.hostname || 'localhost';
+  const port = parsed.port || '5432';
+  const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  const user = decodeURIComponent(parsed.username || 'postgres');
+  if (!dbName) fail('Nama database belum ada di DATABASE_URL pada server/.env (contoh: .../panca_talent).');
+
+  step(`Menghubungkan ke PostgreSQL (${host}:${port}/${dbName})…`);
+  const { default: postgres } = await import('postgres');
+
+  const ping = async (targetUrl) => {
+    const sql = postgres(targetUrl, { max: 1, connect_timeout: 5, idle_timeout: 2, onnotice: () => {} });
+    try {
+      await sql`SELECT 1`;
+    } finally {
+      await sql.end();
+    }
+  };
+
+  try {
+    await ping(url);
+    console.log(`Terhubung ke PostgreSQL (${host}:${port}/${dbName}).`);
+    return;
+  } catch (err) {
+    if (err?.code === '3D000') {
+      console.log(`Database "${dbName}" belum ada, membuat otomatis…`);
+      const adminUrl = new URL(url);
+      adminUrl.pathname = '/postgres';
+      const sql = postgres(adminUrl.toString(), { max: 1, connect_timeout: 5, idle_timeout: 2, onnotice: () => {} });
+      try {
+        await sql.unsafe(`CREATE DATABASE "${dbName.replaceAll('"', '""')}"`);
+        console.log(`Database "${dbName}" berhasil dibuat.`);
+      } catch (createErr) {
+        fail(`Gagal membuat database "${dbName}": ${createErr?.message ?? createErr}`);
+      } finally {
+        await sql.end();
+      }
+      await ping(url);
+      return;
+    }
+
+    const isRefused = err?.code === 'ECONNREFUSED' || err?.errors?.some?.((e) => e?.code === 'ECONNREFUSED');
+    if (isRefused) {
+      fail(
+        `Tidak dapat terhubung ke PostgreSQL di ${host}:${port}.\n` +
+        'Pastikan layanan PostgreSQL sudah berjalan (Windows: Services → postgresql-x64-*), lalu jalankan ulang.'
+      );
+    }
+    if (err?.code === '28P01') {
+      fail(`Autentikasi PostgreSQL gagal untuk user "${user}". Periksa password DATABASE_URL di server/.env.`);
+    }
+    fail(`Gagal terhubung ke PostgreSQL: ${err?.message ?? err}\nPeriksa DATABASE_URL di server/.env.`);
+  }
+}
+
+await ensurePostgres(databaseUrl);
+
+// 5. Database migrate + seed
 step('Migrasi database…');
 npm(['run', 'db:migrate'], 'Migrasi');
 step('Seed data…');
 npm(['run', 'db:seed'], 'Seed');
 
-// 5. Servers: API first, then the client once the API is listening.
+// 6. Servers: API first, then the client once the API is listening.
 const children = [];
 function run(name, color, args, onLine) {
   const child = spawn(...npmCmd(args), { cwd: root, shell: isWin, stdio: ['ignore', 'pipe', 'pipe'] });
